@@ -89,6 +89,16 @@
 @media(max-width:1050px){.dashboard-lower{grid-template-columns:1fr}}
 @media(max-width:760px){.dashboard-welcome{padding:18px}.dashboard-welcome h2{font-size:21px}.dashboard-metrics .metric-card{min-height:100px;padding:12px;gap:9px}.dashboard-metrics .metric-icon{width:34px;height:34px;font-size:17px}.dashboard-metrics .metric-value{font-size:19px}.dashboard-lower{grid-template-columns:1fr}.dashboard-quick-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
+    .settings-business-profile{grid-column:1/-1}
+    .receipt-profile-form{display:grid;gap:18px;margin-top:16px}
+    .receipt-logo-row{display:flex;align-items:center;gap:16px;padding:14px;background:#f8fbfb;border:1px dashed #cbdcde;border-radius:12px}
+    .receipt-logo-preview{width:88px;height:88px;flex:none;border-radius:12px;background:#e7f2f0;color:#087f78;display:grid;place-items:center;font-size:13px;font-weight:900;overflow:hidden}
+    .receipt-logo-preview img{width:100%;height:100%;object-fit:contain;background:#fff}
+    .receipt-logo-controls{display:grid;gap:7px;min-width:0}.receipt-logo-controls label{max-width:320px}
+    .receipt-profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+    .receipt-profile-grid label{display:grid;gap:7px}.receipt-profile-grid .wide{grid-column:1/-1}
+    .receipt-profile-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    @media(max-width:600px){.receipt-profile-grid{grid-template-columns:1fr}.receipt-profile-grid .wide{grid-column:auto}.receipt-logo-row{align-items:flex-start;flex-direction:column}}
 </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -354,6 +364,22 @@
 <option value="RUB">RUB — Russian Ruble</option></select></div>
               <p class="security-note">Changing the business currency changes the display symbol throughout this workspace. It does not convert historical amounts or perform exchange-rate accounting.</p>
             </div>
+            <div class="panel settings-panel settings-section settings-business-profile">
+              <div class="settings-section-head"><span class="settings-icon">▣</span><div><h3>Business Information & Receipt</h3><p class="muted">Owner details used automatically on every sales receipt.</p></div></div>
+              <form id="receiptProfileForm" class="receipt-profile-form">
+                <div class="receipt-logo-row"><div class="receipt-logo-preview" id="receiptLogoPreview">LOGO</div><div class="receipt-logo-controls"><label>Store logo<input id="receiptLogoFile" type="file" accept="image/png,image/jpeg,image/webp"></label><small class="muted">PNG, JPG or WebP. Image is optimized before saving.</small><button id="removeReceiptLogo" class="btn btn-light" type="button">Remove logo</button></div></div>
+                <div class="receipt-profile-grid">
+                  <label>Business / Store name<input id="receiptBusinessName" maxlength="120" required placeholder="WIZO FAMILY MARKET"></label>
+                  <label>Owner name<input id="receiptOwnerName" maxlength="120" placeholder="Business owner"></label>
+                  <label>Phone number<input id="receiptPhone" type="tel" maxlength="40" placeholder="+966 5XXXXXXXX"></label>
+                  <label>Email address<input id="receiptEmail" type="email" maxlength="160" placeholder="store@example.com"></label>
+                  <label class="wide">Business address<input id="receiptAddress" maxlength="240" placeholder="Street, City, Country"></label>
+                  <label>VAT / Tax number<input id="receiptVat" maxlength="80" placeholder="VAT registration number"></label>
+                  <label>Receipt footer<input id="receiptFooter" maxlength="160" placeholder="Thank you for shopping with us!"></label>
+                </div>
+                <div class="receipt-profile-actions"><span class="muted" id="receiptProfileStatus">Only the Owner can edit this information.</span><button class="btn btn-primary" id="saveReceiptProfile" type="submit">Save Business Information</button></div>
+              </form>
+            </div>
             <div class="panel settings-panel settings-section">
               <div class="settings-section-head"><span class="settings-icon">☁</span><div><h3>Data Protection & Backup</h3><p class="muted">Protect your business records with a downloadable backup.</p></div></div>
               <div class="settings-row"><div><b>Download business backup</b><div class="muted">Export products, stock, sales, purchases and other supported records.</div></div><button id="backupDataBtn" class="btn btn-primary" type="button">⬇ Download Backup</button></div>
@@ -428,7 +454,7 @@ window.WIZO_CONFIG = {
   const ready=!!(window.supabase&&cfg.SUPABASE_URL&&cfg.SUPABASE_PUBLISHABLE_KEY);
   const db=ready?window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_PUBLISHABLE_KEY):null;
   const $=id=>document.getElementById(id);
-  let user=null,businessId=null,businessName='',currency='SAR',memberRole='',isSuperAdmin=false,cart=[],currentPage='dashboard',liveChannel=null,refreshTimer=null;
+  let user=null,businessId=null,businessName='',currency='SAR',memberRole='',isSuperAdmin=false,cart=[],currentPage='dashboard',liveChannel=null,refreshTimer=null,receiptProfile={};
   // Role permissions agreed for WIZO POS. These UI checks complement (never replace) Supabase RLS/RPC enforcement.
   const ROLE_PAGES={
     owner:['dashboard','products','categories','barcode','stock-adjustment','stock-transfer','expiry','low-stock','inventory-audit','pos','sales-history','sales','purchases','returns','customers','suppliers','expenses','cash-register','budget','tax','reports','cashiers','managers','employees','settings','super-admin'],
@@ -581,11 +607,60 @@ window.WIZO_CONFIG = {
   function authMode(signup){$('authTitle').textContent=signup?'Create your WIZO POS account':'Welcome back';$('authSubtitle').textContent=signup?'Register with your name, phone, email and password.':'Sign in to continue to WIZO POS.';$('authSubmit').textContent=signup?'Create account':'Sign in';$('authSwitchText').textContent=signup?'Already have an account?':'New to WIZO POS?';$('authSwitch').textContent=signup?'Sign in':'Create account';['authNameWrap','authPhoneWrap','authConfirmWrap'].forEach(id=>$(id).hidden=!signup);['authName','authPhone','authConfirmPassword'].forEach(id=>$(id).required=signup);applyExtraLanguage(document)}
   async function handleAuth(e){e.preventDefault();if(!db)return showModal('Setup error','Check config.js and Supabase connection.');const signup=$('authNameWrap').hidden===false;const email=$('authEmail').value.trim(),password=$('authPassword').value;if(signup&&password!==$('authConfirmPassword').value)return showModal('Password mismatch','Passwords do not match.');try{const r=signup?await db.auth.signUp({email,password,options:{emailRedirectTo:'https://wizo-pos.github.io/WIZO-POS-SUPERMARKET/',data:{full_name:$('authName').value.trim(),phone:$('authPhone').value.trim(),language:$('authLanguage')?.value||'en'}}}):await db.auth.signInWithPassword({email,password});if(r.error)throw r.error;if(signup&&!r.data.session){$toast('Check your email to confirm, then sign in.');authMode(false);return;}user=r.data.user;await loadWorkspace()}catch(e){showModal('Authentication error',e.message)}}
   async function checkAdmin(){isSuperAdmin=false;const {data,error}=await db.from('wizo_admin_roles').select('role').eq('user_id',user.id).eq('role','super_admin').maybeSingle();if(error){console.warn('Super Admin check:',error.message);return;}isSuperAdmin=!!data;$('superAdminNav').hidden=!isSuperAdmin;}
+
+  function setReceiptProfileForm(){
+    const p=receiptProfile||{};
+    const fields={receiptBusinessName:p.business_name||businessName,receiptOwnerName:p.owner_name,receiptPhone:p.phone,receiptEmail:p.email,receiptAddress:p.address,receiptVat:p.vat_number,receiptFooter:p.footer};
+    Object.entries(fields).forEach(([id,value])=>{if($(id))$(id).value=value||'';});
+    const preview=$('receiptLogoPreview');
+    if(preview)preview.innerHTML=p.logo_data_url?`<img src="${p.logo_data_url}" alt="Business logo">`:'LOGO';
+    const editable=memberRole==='owner';
+    $('receiptProfileForm')?.querySelectorAll('input,button').forEach(el=>{el.disabled=!editable;});
+    $('removeReceiptLogo').disabled=!editable||!p.logo_data_url;
+    $('saveReceiptProfile').disabled=!editable;
+    $('receiptProfileStatus').textContent=editable?'Only the Owner can edit this information.':'View only — contact the Owner to change business information.';
+  }
+  async function loadReceiptProfile(){
+    receiptProfile={};if(!businessId)return;
+    const {data,error}=await db.from('business_receipt_profiles').select('*').eq('business_id',businessId).maybeSingle();
+    if(error){console.warn('Receipt profile could not be loaded:',error.message);showModal('Receipt settings need database setup','Run the Business Receipt Profile SQL setup supplied with this update. '+error.message);}
+    else receiptProfile=data||{};
+    setReceiptProfileForm();
+  }
+  async function optimizeReceiptLogo(file){
+    if(!file||!/^image\/(png|jpeg|webp)$/.test(file.type))throw new Error('Choose a PNG, JPG or WebP image.');
+    if(file.size>5*1024*1024)throw new Error('Logo must be 5 MB or smaller.');
+    const dataUrl=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(new Error('Could not read logo file.'));r.readAsDataURL(file);});
+    const img=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('Invalid logo image.'));im.src=dataUrl;});
+    const scale=Math.min(1,500/Math.max(img.width,img.height)),canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
+    canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+    return canvas.toDataURL('image/jpeg',.82);
+  }
+  $('receiptLogoFile')?.addEventListener('change',async e=>{
+    const file=e.target.files?.[0];if(!file)return;
+    try{receiptProfile={...receiptProfile,logo_data_url:await optimizeReceiptLogo(file)};setReceiptProfileForm();}
+    catch(err){showModal('Logo upload failed',err.message);}
+  });
+  $('removeReceiptLogo')?.addEventListener('click',()=>{receiptProfile={...receiptProfile,logo_data_url:null};$('receiptLogoFile').value='';setReceiptProfileForm();});
+  $('receiptProfileForm')?.addEventListener('submit',async e=>{
+    e.preventDefault();if(memberRole!=='owner')return showModal('Access denied','Only the Owner can change Business Information.');
+    const btn=$('saveReceiptProfile');btn.disabled=true;
+    const payload={business_id:businessId,business_name:$('receiptBusinessName').value.trim(),owner_name:$('receiptOwnerName').value.trim()||null,phone:$('receiptPhone').value.trim()||null,email:$('receiptEmail').value.trim()||null,address:$('receiptAddress').value.trim()||null,vat_number:$('receiptVat').value.trim()||null,footer:$('receiptFooter').value.trim()||'Thank you for shopping with us!',logo_data_url:receiptProfile.logo_data_url||null,updated_at:new Date().toISOString()};
+    try{
+      const {data,error}=await db.from('business_receipt_profiles').upsert(payload,{onConflict:'business_id'}).select().single();
+      if(error)throw error;receiptProfile=data;businessName=data.business_name||businessName;
+      $('sideBusinessName').textContent=businessName;$('welcomeTitle').textContent=`Welcome to ${businessName}`;
+      setReceiptProfileForm();$toast('Business information saved successfully.');
+    }catch(err){showModal('Could not save Business Information',err.message||String(err));}
+    finally{btn.disabled=memberRole!=='owner';}
+  });
+
   async function loadWorkspace(){
     let localLanguage='';try{localLanguage=localStorage.getItem('wizo_pos_language')||'';}catch(_){}
     const savedLanguage=user?.user_metadata?.language||localLanguage||'en';
     $('languageSelect').value=SUPPORTED_LANGUAGES.includes(savedLanguage)?savedLanguage:'en';
-    applyLanguage();showApp();await checkAdmin();const {data,error}=await db.from('business_members').select('business_id,role,businesses(id,name,default_currency)').eq('user_id',user.id).limit(1);if(error)return showModal('Workspace error',error.message);if(!data?.length){$('businessSetup').classList.remove('hidden');$('dashboardPage').classList.remove('hidden');$('welcomeTitle').textContent='Create your first business';return;}const m=data[0];businessId=m.business_id;memberRole=m.role||'';updateAccountRoleBadge();applyRoleNavigation();businessName=m.businesses?.name||'My supermarket';currency=m.businesses?.default_currency||'SAR';$('businessSetup').classList.add('hidden');$('sideBusinessName').textContent=businessName;$('welcomeTitle').textContent=`Welcome to ${businessName}`;$('currencyDisplay').textContent=currency;$('settingsCurrency').value=currency;$('settingsCurrency').disabled=memberRole!=='owner';if(memberRole==='cashier'){await navigate('pos');}else{await loadDashboard();}startLiveUpdates();}
+    applyLanguage();showApp();await checkAdmin();const {data,error}=await db.from('business_members').select('business_id,role,businesses(id,name,default_currency)').eq('user_id',user.id).limit(1);if(error)return showModal('Workspace error',error.message);if(!data?.length){$('businessSetup').classList.remove('hidden');$('dashboardPage').classList.remove('hidden');$('welcomeTitle').textContent='Create your first business';return;}const m=data[0];businessId=m.business_id;memberRole=m.role||'';updateAccountRoleBadge();applyRoleNavigation();businessName=m.businesses?.name||'My supermarket';currency=m.businesses?.default_currency||'SAR';await loadReceiptProfile();$('businessSetup').classList.add('hidden');$('sideBusinessName').textContent=businessName;$('welcomeTitle').textContent=`Welcome to ${businessName}`;$('currencyDisplay').textContent=currency;$('settingsCurrency').value=currency;$('settingsCurrency').disabled=memberRole!=='owner';if(memberRole==='cashier'){await navigate('pos');}else{await loadDashboard();}startLiveUpdates();}
   async function createBusiness(e){e.preventDefault();const {data,error}=await db.rpc('create_business',{p_name:$('businessName').value.trim(),p_owner_name:$('ownerName').value.trim(),p_currency:$('businessCurrency').value});if(error)return showModal('Business setup failed',error.message);$toast('Business created');await loadWorkspace()}
   async function updateSetupProgress(productCount){
     if(!businessId)return;
@@ -983,17 +1058,17 @@ window.WIZO_CONFIG = {
         const receiptRows=receiptItems.map(x=>`<tr><td>${esc(x.name)}<small>${esc(x.unit_name)} · ${money(x.price)} each</small></td><td class="qty">${x.quantity}</td><td class="amount">${money(x.price*x.quantity)}</td></tr>`).join('');
         const receiptHtml=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Receipt ${esc(data||'')}</title><style>
           @page{size:80mm auto;margin:3mm}*{box-sizing:border-box}body{width:72mm;margin:0 auto;padding:3mm 0;color:#111;font:12px Arial,sans-serif}
-          .center{text-align:center}.store{font-size:18px;font-weight:800;margin:4px 0}.sub{font-size:10px;color:#444}
+          .center{text-align:center}.logo{display:block;max-width:24mm;max-height:20mm;object-fit:contain;margin:0 auto 5px}.store{font-size:18px;font-weight:800;margin:4px 0}.sub{font-size:10px;color:#444;line-height:1.5}
           .rule{border-top:1px dashed #333;margin:9px 0}.meta{font-size:10px;line-height:1.7}
           table{width:100%;border-collapse:collapse;margin-top:8px}td{padding:5px 0;vertical-align:top}td small{display:block;font-size:9px;color:#444;margin-top:3px}.qty{text-align:center;width:12mm}.amount{text-align:right;white-space:nowrap}
           .totals{display:grid;gap:5px;font-size:11px}.totals div{display:flex;justify-content:space-between}.grand{font-size:15px;font-weight:800;border-top:1px dashed #333;padding-top:7px;margin-top:4px}
           .thanks{font-weight:700;margin-top:12px}.foot{font-size:9px;margin-top:7px;color:#444}
         </style></head><body>
-          <div class="center"><div class="store">${esc(businessName||'WIZO POS')}</div><div class="sub">SALES RECEIPT</div></div>
+          <div class="center">${receiptProfile.logo_data_url?`<img class="logo" src="${receiptProfile.logo_data_url}" alt="Store logo">`:''}<div class="store">${esc(receiptProfile.business_name||businessName||'WIZO POS')}</div>${receiptProfile.owner_name?`<div class="sub">Owner: ${esc(receiptProfile.owner_name)}</div>`:''}${receiptProfile.phone?`<div class="sub">${esc(receiptProfile.phone)}</div>`:''}${receiptProfile.email?`<div class="sub">${esc(receiptProfile.email)}</div>`:''}${receiptProfile.address?`<div class="sub">${esc(receiptProfile.address)}</div>`:''}${receiptProfile.vat_number?`<div class="sub">VAT: ${esc(receiptProfile.vat_number)}</div>`:''}<div class="sub">SALES RECEIPT</div></div>
           <div class="rule"></div><div class="meta">Invoice: ${esc(data||'—')}<br>Date: ${new Date().toLocaleString()}<br>Cashier: ${esc(user?.email||'—')}</div>
           <div class="rule"></div><table><tbody>${receiptRows}</tbody></table><div class="rule"></div>
           <div class="totals"><div><span>Subtotal</span><b>${money(subtotal)}</b></div><div><span>Discount</span><b>${money(discount)}</b></div><div class="grand"><span>TOTAL</span><strong>${money(total)}</strong></div><div><span>Payment</span><b>${esc(paymentMethod.toUpperCase())}</b></div></div>
-          <div class="center thanks">Thank you for shopping!</div><div class="center foot">Powered by WIZO POS</div>
+          <div class="center thanks">${esc(receiptProfile.footer||"Thank you for shopping!")}</div><div class="center foot">Powered by WIZO POS</div>
           <script>window.onload=()=>{setTimeout(()=>{window.focus();window.print();},250)};<\/script></body></html>`;
         receiptWindow.document.open();receiptWindow.document.write(receiptHtml);receiptWindow.document.close();
       }else{
