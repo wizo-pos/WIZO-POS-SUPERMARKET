@@ -874,7 +874,47 @@ window.WIZO_CONFIG = {
     function scanOrSearch(q){const code=bs.find(x=>x.barcode===q.trim());if(code){addUnit(code.unit_id);$('posSearch').value='';return true;}const needle=q.toLowerCase();$('posProducts').querySelectorAll('.pos-product').forEach(el=>{el.hidden=!el.textContent.toLowerCase().includes(needle)});return false;}
     $('posSearch').oninput=e=>{const q=e.target.value;if(q.trim())scanOrSearch(q);};$('posSearch').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const q=$('posSearch').value.trim();if(!q)return; if(!scanOrSearch(q))showModal('Barcode not found','This barcode is not registered. Search the product name or add its barcode in Barcode Management.')}};
     $('posDiscount').oninput=()=>{if(memberRole==='cashier')$('posDiscount').value='0';drawCart()};
-    $('checkoutBtn').onclick=async()=>{if(!cart.length)return showModal('Empty cart','Add products before checkout.');const subtotal=cart.reduce((a,x)=>a+x.price*x.quantity,0);let discount=memberRole==='cashier'?0:Number($('posDiscount').value||0);if(memberRole==='manager')discount=Math.min(discount,subtotal*.10);const {data,error}=await db.rpc('wizo_checkout_multi_unit',{p_business_id:businessId,p_items:cart.map(x=>({product_id:x.product_id,unit_id:x.unit_id,quantity:x.quantity})),p_discount:discount,p_payment_method:$('posPaymentMethod').value});if(error)return showModal('Checkout failed',error.message);cart=[];$toast('Sale completed');showModal('Sale completed',`Invoice: ${data}`);await loadDashboard();renderPOS()};
+    $('checkoutBtn').onclick=async()=>{
+      if(!cart.length)return showModal('Empty cart','Add products before checkout.');
+      const receiptItems=cart.map(x=>({...x}));
+      const subtotal=receiptItems.reduce((a,x)=>a+x.price*x.quantity,0);
+      let discount=memberRole==='cashier'?0:Number($('posDiscount').value||0);
+      if(memberRole==='manager')discount=Math.min(discount,subtotal*.10);
+      discount=Math.max(0,Math.min(discount,subtotal));
+      const paymentMethod=$('posPaymentMethod').value;
+      // Open the print window directly from the click so the browser does not block it.
+      const receiptWindow=window.open('','_blank','width=420,height=720');
+      const {data,error}=await db.rpc('wizo_checkout_multi_unit',{
+        p_business_id:businessId,
+        p_items:receiptItems.map(x=>({product_id:x.product_id,unit_id:x.unit_id,quantity:x.quantity})),
+        p_discount:discount,
+        p_payment_method:paymentMethod
+      });
+      if(error){if(receiptWindow)receiptWindow.close();return showModal('Checkout failed',error.message);}
+      const total=Math.max(0,subtotal-discount);
+      if(receiptWindow){
+        const receiptRows=receiptItems.map(x=>`<tr><td>${esc(x.name)}<small>${esc(x.unit_name)} · ${money(x.price)} each</small></td><td class="qty">${x.quantity}</td><td class="amount">${money(x.price*x.quantity)}</td></tr>`).join('');
+        const receiptHtml=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Receipt ${esc(data||'')}</title><style>
+          @page{size:80mm auto;margin:3mm}*{box-sizing:border-box}body{width:72mm;margin:0 auto;padding:3mm 0;color:#111;font:12px Arial,sans-serif}
+          .center{text-align:center}.store{font-size:18px;font-weight:800;margin:4px 0}.sub{font-size:10px;color:#444}
+          .rule{border-top:1px dashed #333;margin:9px 0}.meta{font-size:10px;line-height:1.7}
+          table{width:100%;border-collapse:collapse;margin-top:8px}td{padding:5px 0;vertical-align:top}td small{display:block;font-size:9px;color:#444;margin-top:3px}.qty{text-align:center;width:12mm}.amount{text-align:right;white-space:nowrap}
+          .totals{display:grid;gap:5px;font-size:11px}.totals div{display:flex;justify-content:space-between}.grand{font-size:15px;font-weight:800;border-top:1px dashed #333;padding-top:7px;margin-top:4px}
+          .thanks{font-weight:700;margin-top:12px}.foot{font-size:9px;margin-top:7px;color:#444}
+        </style></head><body>
+          <div class="center"><div class="store">${esc(businessName||'WIZO POS')}</div><div class="sub">SALES RECEIPT</div></div>
+          <div class="rule"></div><div class="meta">Invoice: ${esc(data||'—')}<br>Date: ${new Date().toLocaleString()}<br>Cashier: ${esc(user?.email||'—')}</div>
+          <div class="rule"></div><table><tbody>${receiptRows}</tbody></table><div class="rule"></div>
+          <div class="totals"><div><span>Subtotal</span><b>${money(subtotal)}</b></div><div><span>Discount</span><b>${money(discount)}</b></div><div class="grand"><span>TOTAL</span><strong>${money(total)}</strong></div><div><span>Payment</span><b>${esc(paymentMethod.toUpperCase())}</b></div></div>
+          <div class="center thanks">Thank you for shopping!</div><div class="center foot">Powered by WIZO POS</div>
+          <script>window.onload=()=>{setTimeout(()=>{window.focus();window.print();},250)};<\/script></body></html>`;
+        receiptWindow.document.open();receiptWindow.document.write(receiptHtml);receiptWindow.document.close();
+      }else{
+        showModal('Sale completed — printer window blocked',`Invoice: ${data}. Allow pop-ups for this WIZO POS site to print receipts automatically.`);
+      }
+      cart=[];$toast('Sale completed');showModal('Sale completed',`Invoice: ${data}`);
+      await loadDashboard();renderPOS();
+    };
   }
   async function renderStaffManagement(page){
     const role=page==='cashiers'?'cashier':'manager';
