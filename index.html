@@ -1151,23 +1151,93 @@ window.WIZO_CONFIG = {
     const login=r.auth_user_id?'Created':'Not linked';
     return `<tr><td>${esc(r.full_name)}</td><td>${esc(r.email||'—')}</td><td>${esc(r.phone||'—')}</td><td>${money(r.salary)}</td><td>${esc(r.status)}</td><td>${login}</td><td><button class="text-button" data-staff-view="${r.id}">View / Details</button> <button class="text-button" data-staff-print="${r.id}">Print</button> <button class="text-button" data-staff-edit="${r.id}">Edit</button> <button class="text-button" data-staff-status="${r.id}">${r.status==='active'?'Suspend':'Activate'}</button> <button class="text-button danger" disabled>Delete</button></td></tr>`;
   }
+  async function openHistoricalSaleReceipt(sale,autoPrint=false){
+    const w=window.open('','_blank','width=420,height=760');
+    if(!w){showModal('Pop-up blocked','Allow pop-ups for WIZO POS to view or print a sales receipt.');return;}
+    w.document.open();
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Sales receipt</title></head><body style="font:14px Arial;padding:24px;text-align:center">Loading receipt…</body></html>');
+    w.document.close();
+    try{
+      const {data:itemData,error:itemError}=await db.from('sale_items').select('*').eq('sale_id',sale.id);
+      if(itemError)throw itemError;
+      const items=itemData||[];
+      const productIds=[...new Set(items.map(x=>x.product_id).filter(Boolean))];
+      let productMap={};
+      if(productIds.length){
+        const {data:products,error:productError}=await db.from('products').select('id,name,unit').in('id',productIds);
+        if(productError)throw productError;
+        productMap=Object.fromEntries((products||[]).map(x=>[x.id,x]));
+      }
+      const profile=receiptProfile||{};
+      const receiptCurrency=sale.currency||currency||'SAR';
+      const fmt=n=>{try{return new Intl.NumberFormat('en-US',{style:'currency',currency:receiptCurrency,minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n||0));}catch(_){return receiptCurrency+' '+Number(n||0).toFixed(2);}};
+      const rows=items.map(it=>{
+        const product=productMap[it.product_id]||{};
+        const name=it.product_name||it.name||product.name||'Product';
+        const qty=Number(it.quantity||0);
+        const unit=it.unit_name||it.unit||product.unit||'';
+        const unitPrice=Number(it.unit_price??it.selling_price??it.sale_price??it.price??it.price_per_unit??0);
+        const lineTotal=Number(it.line_total??it.total_amount??it.subtotal??it.amount??(qty*unitPrice));
+        return `<tr><td class="item-name">${esc(name)}<small>${esc(unit)}${unit?' · ':''}${fmt(unitPrice)} each</small></td><td class="qty">${qty}</td><td class="amount">${fmt(lineTotal)}</td></tr>`;
+      }).join('');
+      const computedSubtotal=items.reduce((sum,it)=>{
+        const qty=Number(it.quantity||0),price=Number(it.unit_price??it.selling_price??it.sale_price??it.price??it.price_per_unit??0);
+        return sum+Number(it.line_total??it.total_amount??it.subtotal??it.amount??(qty*price));
+      },0);
+      const total=Number(sale.total||0);
+      const subtotal=Math.max(computedSubtotal,total);
+      const discount=Math.max(0,subtotal-total);
+      const created=sale.created_at?new Date(sale.created_at).toLocaleString():'—';
+      const receiptHtml=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Receipt ${esc(sale.invoice_number||'')}</title><style>
+        @page{size:80mm auto;margin:3mm}*{box-sizing:border-box}body{width:72mm;margin:0 auto;padding:3mm 0;color:#111;font:12px Arial,sans-serif}
+        .center{text-align:center}.logo{display:block;max-width:24mm;max-height:20mm;object-fit:contain;margin:0 auto 5px}.store{font-size:18px;font-weight:800;margin:4px 0;overflow-wrap:anywhere}.sub{font-size:10px;color:#444;line-height:1.5;overflow-wrap:anywhere}
+        .rule{border-top:1px dashed #333;margin:9px 0}.meta{font-size:10px;line-height:1.7;overflow-wrap:anywhere}
+        table{width:100%;border-collapse:collapse;margin-top:8px}td{padding:5px 0;vertical-align:top}.item-name{width:55%;overflow-wrap:anywhere}.item-name small{display:block;font-size:9px;color:#444;margin-top:3px}.qty{text-align:center;width:10mm}.amount{text-align:right;white-space:nowrap}
+        .totals{display:grid;gap:5px;font-size:11px}.totals div{display:flex;justify-content:space-between;gap:8px}.grand{font-size:15px;font-weight:800;border-top:1px dashed #333;padding-top:7px;margin-top:4px}.thanks{font-weight:700;margin-top:12px}.foot{font-size:9px;margin-top:7px;color:#444}
+        @media screen{body{margin:12px auto;padding:8mm;background:#fff;box-shadow:0 2px 18px #0002}}@media print{body{padding:0;box-shadow:none}}
+      </style></head><body>
+        <div class="center">${profile.logo_data_url?`<img class="logo" src="${profile.logo_data_url}" alt="Store logo">`:''}
+          <div class="store">${esc(profile.business_name||businessName||'WIZO POS')}</div>
+          ${profile.owner_name?`<div class="sub">Owner: ${esc(profile.owner_name)}</div>`:''}
+          ${profile.phone?`<div class="sub">${esc(profile.phone)}</div>`:''}
+          ${profile.email?`<div class="sub">${esc(profile.email)}</div>`:''}
+          ${profile.address?`<div class="sub">${esc(profile.address)}</div>`:''}
+          ${profile.vat_number?`<div class="sub">VAT: ${esc(profile.vat_number)}</div>`:''}
+          <div class="sub">SALES RECEIPT</div>
+        </div>
+        <div class="rule"></div><div class="meta">Invoice: ${esc(sale.invoice_number||'—')}<br>Date: ${esc(created)}<br>Status: ${esc(sale.status||'completed')}</div>
+        <div class="rule"></div><table><tbody>${rows||'<tr><td colspan="3" style="text-align:center;padding:12px 0">Item details are not available for this invoice.</td></tr>'}</tbody></table><div class="rule"></div>
+        <div class="totals"><div><span>Subtotal</span><b>${fmt(subtotal)}</b></div><div><span>Discount</span><b>${fmt(discount)}</b></div><div class="grand"><span>TOTAL</span><strong>${fmt(total)}</strong></div></div>
+        <div class="center thanks">${esc(profile.footer||'Thank you for shopping with us!')}</div><div class="center foot">Powered by WIZO POS</div>
+        ${autoPrint?'<script>window.onload=()=>setTimeout(()=>{window.focus();window.print();},300);<\/script>':''}
+      </body></html>`;
+      w.document.open();w.document.write(receiptHtml);w.document.close();
+    }catch(err){
+      w.close();
+      showModal('Could not load sales receipt',err.message||String(err));
+    }
+  }
+
   async function renderSalesHistory(){
     const {data,error}=await db.from('sales').select('id,invoice_number,total,currency,status,created_at').eq('business_id',businessId).order('created_at',{ascending:false}).limit(250);
     const rows=data||[],canVoid=['owner','manager'].includes(memberRole);
-    $('moduleMount').innerHTML=`<div class="section-toolbar"><div><h2>Sales History</h2><p class="muted">Completed and held invoices. Owner and Manager can void a completed invoice; Cashier can view and print only.</p></div></div><div class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>Invoice</th><th>Total</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead><tbody>${rows.map((x,i)=>{const actions=actionButtons(i,{edit:false,delete:canVoid&&String(x.status||'').toLowerCase()==='completed',note:canVoid?(String(x.status||'').toLowerCase()==='completed'?'Void reverses the sale through the secure server operation.':'Only completed invoices can be voided.'):'Cashier permission: View and Print only.'});return `<tr><td>${esc(x.invoice_number||'—')}</td><td>${money(x.total)}</td><td>${esc(x.status)}</td><td>${new Date(x.created_at).toLocaleString()}</td><td>${actions}</td></tr>`}).join('')||'<tr><td colspan="5" class="empty-state">No sales recorded yet.</td></tr>'}</tbody></table></div></div>`;
-    $('moduleMount').querySelectorAll('[data-action-view]').forEach(b=>b.onclick=()=>showRecordDetails('Sale details',rows[+b.dataset.actionView]));
-    $('moduleMount').querySelectorAll('[data-action-print]').forEach(b=>b.onclick=()=>printRecord('Sales receipt',rows[+b.dataset.actionPrint]));
-    $('moduleMount').querySelectorAll('[data-action-delete]').forEach(b=>{b.textContent='Void invoice';});
-    $('moduleMount').querySelectorAll('[data-action-edit]').forEach(b=>b.onclick=()=>showModal('Protected sales record','Completed invoices cannot be edited. Use Returns & Refunds or the approved void process.'));
-    $('moduleMount').querySelectorAll('[data-action-delete]').forEach(b=>b.onclick=async()=>{
+    $('moduleMount').innerHTML=`<div class="section-toolbar"><div><h2>Sales History</h2><p class="muted">Review completed invoices and reprint professional customer receipts.</p></div><span class="status-pill">${rows.length} invoices</span></div>
+      <div class="panel table-panel"><div class="table-tools"><input id="salesHistorySearch" placeholder="Search invoice number or status…"><span class="muted">Latest sales first · 250 records</span></div>
+      <div class="table-wrap"><table><thead><tr><th>Invoice</th><th>Total</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead><tbody id="salesHistoryRows">
+      ${rows.map((x,i)=>`<tr><td><b>${esc(x.invoice_number||'—')}</b></td><td>${money(x.total)}</td><td><span class="status-pill">${esc(x.status||'—')}</span></td><td>${new Date(x.created_at).toLocaleString()}</td><td><div class="row-actions"><button class="text-button" data-sale-view="${i}">View Receipt</button><button class="text-button" data-sale-print="${i}">Print Receipt</button>${canVoid&&String(x.status||'').toLowerCase()==='completed'?`<button class="text-button danger" data-sale-void="${i}">Void invoice</button>`:''}</div></td></tr>`).join('')||'<tr><td colspan="5" class="empty-state">No sales recorded yet.</td></tr>'}
+      </tbody></table></div></div>`;
+    $('salesHistorySearch')?.addEventListener('input',e=>[...$('salesHistoryRows').rows].forEach(tr=>tr.hidden=!tr.textContent.toLowerCase().includes(e.target.value.toLowerCase())));
+    $('moduleMount').querySelectorAll('[data-sale-view]').forEach(b=>b.onclick=()=>openHistoricalSaleReceipt(rows[Number(b.dataset.saleView)],false));
+    $('moduleMount').querySelectorAll('[data-sale-print]').forEach(b=>b.onclick=()=>openHistoricalSaleReceipt(rows[Number(b.dataset.salePrint)],true));
+    $('moduleMount').querySelectorAll('[data-sale-void]').forEach(b=>b.onclick=async()=>{
       if(!['owner','manager'].includes(memberRole))return showModal('Access denied','Only Owner or Manager can void a sale.');
-      const sale=rows[Number(b.dataset.actionDelete)];if(!sale||String(sale.status||'').toLowerCase()!=='completed')return showModal('Cannot void invoice','Only completed invoices can be voided.');
+      const sale=rows[Number(b.dataset.saleVoid)];if(!sale||String(sale.status||'').toLowerCase()!=='completed')return showModal('Cannot void invoice','Only completed invoices can be voided.');
       const reason=prompt('Enter the reason for voiding invoice '+(sale.invoice_number||'')+':');if(reason===null)return;if(!reason.trim())return showModal('Reason required','Enter a reason before voiding this invoice.');
       if(!confirm('Void invoice '+(sale.invoice_number||'')+'? The server must reverse stock and financial effects.'))return;
       b.disabled=true;
       const {error:rpcError}=await db.rpc('wizo_void_sale',{p_sale_id:sale.id,p_reason:reason.trim()});
       b.disabled=false;
-      if(rpcError)return showModal('Void failed',rpcError.message+'\n\nCheck that the secure wizo_void_sale database function is installed and grants access only to Owner and Manager.');
+      if(rpcError)return showModal('Void failed',rpcError.message+'\\n\\nCheck that the secure wizo_void_sale database function is installed and grants access only to Owner and Manager.');
       $toast('Invoice voided successfully');await renderSalesHistory();await loadDashboard();
     });
     if(error)showModal('Sales history error',error.message);
