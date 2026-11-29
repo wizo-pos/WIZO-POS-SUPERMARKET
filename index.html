@@ -1496,9 +1496,9 @@ window.WIZO_CONFIG = {
 
     const productFields=privileged?'id,stock_quantity,cost_price':'id,stock_quantity';
     const [salesResult,productsResult,chartResult]=await Promise.all([
-      db.from('sales').select('id,total,created_at,status').eq('business_id',businessId).eq('status','completed').gte('created_at',dayFrom).lte('created_at',dayTo),
+      db.from('sales').select('id,total,vat_amount,tax_amount,tax_total,vat_total,created_at,status').eq('business_id',businessId).eq('status','completed').gte('created_at',dayFrom).lte('created_at',dayTo),
       db.from('products').select(productFields).eq('business_id',businessId),
-      db.from('sales').select('total,created_at').eq('business_id',businessId).eq('status','completed').gte('created_at',chartFrom).lte('created_at',dayTo).order('created_at')
+      db.from('sales').select('total,vat_amount,tax_amount,tax_total,vat_total,created_at').eq('business_id',businessId).eq('status','completed').gte('created_at',chartFrom).lte('created_at',dayTo).order('created_at')
     ]);
 
     const errors=[salesResult,productsResult,chartResult].filter(x=>x.error);
@@ -1508,7 +1508,7 @@ window.WIZO_CONFIG = {
       return;
     }
     const salesRows=salesResult.data||[],products=productsResult.data||[];
-    const revenue=salesRows.reduce((sum,row)=>sum+Number(row.total||0),0);
+    const revenue=salesRows.reduce((sum,row)=>sum+Math.max(0,Number(row.total||0)-Number(row.vat_amount??row.tax_amount??row.tax_total??row.vat_total??0)),0);
     $('metricSales').textContent=money(revenue);
     $('metricProducts').textContent=products.length;
     $('metricInvoices').textContent=salesRows.length;
@@ -1566,7 +1566,7 @@ window.WIZO_CONFIG = {
     for(let i=0;i<7;i++){const d=new Date(sevenDaysAgo);d.setDate(d.getDate()+i);dayTotals.set(localDate(d),0);}
     for(const row of chartResult.data||[]){
       const key=localDate(new Date(row.created_at));
-      if(dayTotals.has(key))dayTotals.set(key,dayTotals.get(key)+Number(row.total||0));
+      if(dayTotals.has(key))dayTotals.set(key,dayTotals.get(key)+Math.max(0,Number(row.total||0)-Number(row.vat_amount??row.tax_amount??row.tax_total??row.vat_total??0)));
     }
     const chartValues=[...dayTotals.entries()];
     const maxValue=Math.max(1,...chartValues.map(x=>x[1]));
@@ -2346,8 +2346,8 @@ window.WIZO_CONFIG = {
         else if(type==='profit'){
           const [sales,purchases,expenses,returns,products]=await Promise.all([fetchTable('sales','*'),fetchTable('purchases','*'),fetchTable('expenses','*','expense_date'),fetchTable('sales_returns','*'),db.from('products').select('id,stock_quantity,cost_price').eq('business_id',businessId)]);if(products.error)throw products.error;
           const ids=sales.map(x=>x.id);let items=[];if(ids.length){const z=await db.from('sale_items').select('quantity,cost_price').in('sale_id',ids);if(z.error)throw z.error;items=z.data||[];}
-          const revenue=sales.reduce((a,x)=>a+Number(x.total||0),0),cogs=items.reduce((a,x)=>a+Number(x.quantity||0)*Number(x.cost_price||0),0),expenseTotal=expenses.reduce((a,x)=>a+Number(x.amount||0),0),refund=returns.reduce((a,x)=>a+Number(x.refund_amount||0),0),gross=revenue-refund-cogs,net=gross-expenseTotal,purchaseTotal=purchases.reduce((a,x)=>a+Number(x.total||0),0);
-          summary=[['Sales',money(revenue)],['Purchases (shown separately)',money(purchaseTotal)],['Cost of goods sold',money(cogs)],['Refunds',money(refund)],['Gross profit',money(gross)],['Expenses',money(expenseTotal)],['Net profit',money(net)]];rows=summary.map(([metric,value])=>({metric,value}));
+          const completedSales=sales.filter(x=>(x.status||'completed')==='completed'),grossSalesIncludingVat=completedSales.reduce((a,x)=>a+Number(x.total||0),0),vatCollected=completedSales.reduce((a,x)=>a+Number(x.vat_amount??x.tax_amount??x.tax_total??x.vat_total??0),0),revenue=Math.max(0,grossSalesIncludingVat-vatCollected),cogs=items.reduce((a,x)=>a+Number(x.quantity||0)*Number(x.cost_price||0),0),expenseTotal=expenses.reduce((a,x)=>a+Number(x.amount||0),0),refund=returns.reduce((a,x)=>a+Number(x.refund_amount||0),0),gross=revenue-refund-cogs,net=gross-expenseTotal,purchaseTotal=purchases.reduce((a,x)=>a+Number(x.total||0),0);
+          summary=[['Sales (excluding VAT)',money(revenue)],['VAT collected (not business revenue)',money(vatCollected)],['Purchases (shown separately)',money(purchaseTotal)],['Cost of goods sold',money(cogs)],['Refunds',money(refund)],['Gross profit',money(gross)],['Expenses',money(expenseTotal)],['Net profit',money(net)]];rows=summary.map(([metric,value])=>({metric,value}));
         }
         exportRows=[['WIZO POS — '+title],['Business',receiptProfile.business_name||businessName],['Owner',receiptProfile.owner_name||''],['Phone',receiptProfile.phone||''],['Email',receiptProfile.email||''],['Address',receiptProfile.address||''],['VAT number',receiptProfile.vat_number||''],['Period',from+' to '+to],[],['Summary','Value'],...summary,...(rows.length?[[],Object.keys(rows[0]),...rows.map(r=>Object.values(r))]:[])];
         out.innerHTML=`<div class="report-paper" id="reportPaper">${reportHeader(title,from,to)}<div class="report-summary-grid">${summary.map(x=>metric(x[0],x[1])).join('')}</div><div class="report-section-title"><h3>${escHtml(title)} — Details</h3><span>${rows.length} records</span></div>${renderTable(rows)}<div class="report-signatures"><div>Prepared by: __________________</div><div>Checked by: __________________</div><div>Owner signature: ______________</div></div><div class="report-paper-footer">${escHtml(receiptProfile.footer||'Thank you')} · ${escHtml(receiptProfile.business_name||businessName)}</div></div>`;
