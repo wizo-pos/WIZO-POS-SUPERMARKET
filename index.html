@@ -330,6 +330,61 @@
       }
     }
 
+
+    /* POS checkout visibility fix: keep payment and Complete Sale inside the laptop viewport */
+    @media (min-width:761px){
+      .pos-workspace{
+        height:calc(100dvh - 235px) !important;
+        min-height:390px !important;
+        max-height:620px;
+      }
+      .pos-layout-pro{
+        min-height:0 !important;
+        height:100%;
+        align-items:stretch !important;
+      }
+      .pos-checkout{
+        height:100% !important;
+        min-height:0 !important;
+        max-height:100% !important;
+        overflow:hidden !important;
+        display:flex !important;
+        flex-direction:column !important;
+      }
+      .pos-cart-rows{
+        flex:1 1 0 !important;
+        min-height:42px !important;
+        max-height:none !important;
+        overflow-y:auto !important;
+      }
+      .pos-checkout-title,
+      .pos-cart-label,
+      .pos-discount-wrap,
+      .pos-summary,
+      .pos-payment-label,
+      .pos-payment-choice,
+      .pos-complete-btn,
+      .pos-secure-note{
+        flex:0 0 auto !important;
+      }
+      .pos-complete-btn{
+        display:block !important;
+        width:100% !important;
+        visibility:visible !important;
+        margin-top:9px !important;
+      }
+    }
+    @media (max-height:700px) and (min-width:761px){
+      .pos-workspace{height:calc(100dvh - 205px) !important;min-height:360px !important}
+      .pos-checkout{padding:11px !important}
+      .pos-cart-label,.pos-payment-label{margin:8px 0 5px !important}
+      .pos-discount-wrap{padding-top:7px !important}
+      .pos-summary{margin-top:8px !important;padding:9px !important;gap:6px !important}
+      .pos-grand-total strong{font-size:19px !important}
+      .pos-complete-btn{min-height:42px !important;padding:10px !important}
+      .pos-secure-note{margin-top:5px !important}
+    }
+
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
