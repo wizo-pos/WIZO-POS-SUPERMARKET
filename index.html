@@ -136,6 +136,59 @@
   .barcode-camera-hint{font-size:12px;color:#657784;line-height:1.6;margin:10px 2px 0}
   @media(max-width:760px){.product-form,.module-form{grid-template-columns:1fr}.module-form #purchaseExistingWrap,.module-form #purchaseNewWrap{grid-template-columns:1fr}.barcode-scan-btn{padding:0 10px}}
 
+    /* Sales History premium responsive layout */
+    .sales-history-panel{padding:0!important;overflow:hidden!important;border:1px solid #dce7f0!important;border-radius:16px!important;background:#fff!important;box-shadow:0 8px 24px rgba(21,54,87,.06)!important}
+    .sales-history-summary{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:12px!important;padding:18px 18px 14px!important}
+    .sales-history-metric{display:flex!important;flex-direction:column!important;justify-content:center!important;gap:7px!important;min-height:82px!important;border:1px solid #dce8f5!important;border-radius:13px!important;padding:14px 16px!important;background:linear-gradient(135deg,#f7fbff,#edf5ff)!important;min-width:0!important}
+    .sales-history-metric small{display:block!important;color:#657b94!important;font-size:10px!important;font-weight:800!important;letter-spacing:.7px!important;line-height:1.3!important}
+    .sales-history-metric strong{display:block!important;color:#102f58!important;font-size:24px!important;line-height:1.1!important;margin:0!important;overflow-wrap:anywhere!important}
+    .sales-history-controls{display:grid!important;grid-template-columns:minmax(210px,1.6fr) minmax(125px,.7fr) minmax(145px,.9fr) auto!important;align-items:end!important;gap:12px!important;padding:8px 18px 14px!important}
+    .sales-history-controls label{display:grid!important;gap:7px!important;min-width:0!important;color:#52677e!important;font-weight:700!important;font-size:12px!important}
+    .sales-history-controls input,.sales-history-controls select{width:100%!important;min-width:0!important;min-height:45px!important;border:1px solid #d5e1ee!important;border-radius:10px!important;padding:10px 12px!important;background:#fff!important;color:#193452!important;box-sizing:border-box!important}
+    .sales-history-controls .sales-search{grid-column:auto!important}
+    .sales-print-all{min-height:45px!important;white-space:nowrap!important;border-radius:10px!important;background:#075bd8!important;color:#fff!important;border:0!important;padding:0 20px!important;font-weight:800!important;box-shadow:0 4px 10px rgba(7,91,216,.2)!important}
+    .sales-quick-filters{display:flex!important;align-items:center!important;gap:9px!important;flex-wrap:wrap!important;padding:0 18px 14px!important}
+    .sales-quick{border:1px solid #d6e2ef!important;border-radius:10px!important;background:#fff!important;color:#193452!important;padding:10px 14px!important;font-weight:750!important;font-size:12px!important;cursor:pointer!important}
+    .sales-quick.active{background:#075bd8!important;color:#fff!important;border-color:#075bd8!important;box-shadow:0 4px 10px rgba(7,91,216,.16)!important}
+    .sales-history-period-note{padding:0 18px 11px!important;color:#788b9e!important;font-size:11px!important}
+    .sales-history-panel .table-wrap{overflow-x:auto!important;border-top:1px solid #e5edf5!important}
+    .sales-history-panel table{width:100%!important;min-width:850px!important;border-collapse:separate!important;border-spacing:0!important}
+    .sales-history-panel thead th{background:#eaf3ff!important;color:#163d70!important;font-size:11px!important;font-weight:800!important;letter-spacing:.2px!important;padding:13px 12px!important;white-space:nowrap!important;border-bottom:1px solid #d7e5f5!important}
+    .sales-history-panel tbody td{padding:12px!important;border-bottom:1px solid #edf1f6!important;color:#263d55!important;font-size:12px!important;vertical-align:middle!important}
+    .sales-history-panel tbody tr:hover{background:#f8fbff!important}
+    .sales-invoice-number{color:#183b63!important;white-space:nowrap!important}
+    .sales-copy{margin-left:6px!important;border:0!important;background:transparent!important;color:#1762c4!important;cursor:pointer!important;font-size:16px!important}
+    .sales-amount{color:#17803c!important;white-space:nowrap!important}
+    .sales-actions{display:flex!important;align-items:center!important;gap:5px!important;flex-wrap:nowrap!important}
+    .sales-actions .text-button{border:1px solid #d7e5f5!important;border-radius:8px!important;background:#f1f7ff!important;color:#174a83!important;padding:7px 9px!important;font-size:11px!important;font-weight:750!important;white-space:nowrap!important}
+    .sales-actions .text-button.danger{background:#fff2f2!important;border-color:#f3dada!important;color:#a53a3a!important}
+    .sales-history-footer{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;flex-wrap:wrap!important;padding:15px 18px!important;border-top:1px solid #e5edf5!important;background:#fbfdff!important}
+    .sales-history-footer strong{color:#087f42!important;font-size:15px!important;background:#effaf3!important;border:1px solid #d4efdd!important;border-radius:10px!important;padding:10px 14px!important}
+    @media(max-width:1050px){.sales-history-controls{grid-template-columns:minmax(180px,1fr) minmax(130px,.7fr)!important}.sales-search{grid-column:1/-1!important}.sales-print-all{width:100%!important}}
+    @media(max-width:650px){.sales-history-summary{grid-template-columns:repeat(2,minmax(0,1fr))!important;padding:12px!important;gap:8px!important}.sales-history-metric{min-height:70px!important;padding:11px!important}.sales-history-metric strong{font-size:20px!important}.sales-history-controls{grid-template-columns:1fr!important;padding:8px 12px 12px!important}.sales-search{grid-column:auto!important}.sales-quick-filters{padding:0 12px 12px!important;gap:7px!important}.sales-quick{padding:9px 10px!important}.sales-history-period-note{padding:0 12px 10px!important}.sales-history-footer{padding:12px!important;align-items:flex-start!important;flex-direction:column!important}.sales-history-footer strong{font-size:13px!important}}
+
+
+    .sales-history-controls{display:block!important;padding:14px 18px 12px!important}
+    .sales-history-controls .sales-search{display:block!important;width:100%!important}
+    .sales-history-controls .sales-search input{width:100%!important;min-height:52px!important;font-size:16px!important;border:1px solid #cbd9eb!important;border-radius:12px!important;padding:12px 16px 12px 48px!important;box-sizing:border-box!important}
+    .sales-period-picker{padding:4px 18px 18px!important}
+    .sales-period-title{font-weight:800!important;font-size:17px!important;color:#142f50!important;margin-bottom:10px!important}
+    .sales-period-buttons{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px!important}
+    .sales-period-btn{min-height:52px!important;border:1px solid #d2dfef!important;border-radius:12px!important;background:#fff!important;color:#183657!important;font-size:15px!important;font-weight:750!important;padding:10px 12px!important;cursor:pointer!important;box-shadow:0 2px 6px rgba(20,55,90,.04)!important}
+    .sales-period-btn.active{background:#075bd8!important;color:#fff!important;border-color:#075bd8!important;box-shadow:0 5px 12px rgba(7,91,216,.2)!important}
+    .sales-date-print-row{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto!important;align-items:end!important;gap:12px!important;padding:0 18px 18px!important}
+    .sales-date-print-row label{display:grid!important;gap:7px!important;font-size:14px!important;font-weight:750!important;color:#183657!important}
+    .sales-date-print-row input{width:100%!important;min-height:52px!important;border:1px solid #d2dfef!important;border-radius:12px!important;padding:10px 14px!important;font-size:15px!important;color:#183657!important;background:#fff!important;box-sizing:border-box!important}
+    .sales-date-print-row .sales-print-all{min-height:52px!important;padding:0 24px!important;font-size:16px!important;border-radius:12px!important}
+    .sales-history-summary .sales-history-metric:nth-child(1){background:linear-gradient(135deg,#eff6ff,#e4efff)!important;border-color:#d7e6fb!important}
+    .sales-history-summary .sales-history-metric:nth-child(2){background:linear-gradient(135deg,#effbf1,#e4f8e8)!important;border-color:#d4efd9!important}
+    .sales-history-summary .sales-history-metric:nth-child(2) strong{color:#16803c!important}
+    .sales-history-summary .sales-history-metric:nth-child(3){background:linear-gradient(135deg,#f4f0ff,#ece7ff)!important;border-color:#e2dcfb!important}
+    .sales-history-summary .sales-history-metric:nth-child(3) strong{color:#4931bd!important}
+    .sales-history-summary .sales-history-metric:nth-child(4){background:linear-gradient(135deg,#fff2f2,#ffe8e8)!important;border-color:#f6dede!important}
+    .sales-history-summary .sales-history-metric:nth-child(4) strong{color:#c52d2d!important}
+    @media(max-width:900px){.sales-period-buttons{grid-template-columns:repeat(2,minmax(0,1fr))!important}.sales-date-print-row{grid-template-columns:1fr 1fr!important}.sales-date-print-row .sales-print-all{grid-column:1/-1!important;width:100%!important}}
+    @media(max-width:600px){.sales-history-summary{grid-template-columns:repeat(2,minmax(0,1fr))!important}.sales-period-picker{padding:4px 12px 14px!important}.sales-history-controls{padding:12px 12px 10px!important}.sales-date-print-row{grid-template-columns:1fr!important;padding:0 12px 14px!important}.sales-date-print-row .sales-print-all{grid-column:auto!important}.sales-period-btn{font-size:13px!important;min-height:46px!important}}
 </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -1293,18 +1346,21 @@ window.WIZO_CONFIG = {
           <div class="sales-history-metric"><small>VOIDED</small><strong id="salesVoidedCount">0</strong></div>
         </div>
         <div class="sales-history-controls">
-          <label class="sales-search">Search invoice or status<input id="salesHistorySearch" placeholder="Search invoice number or status…"></label>
-          <label>Period<select id="salesPeriod"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="custom">Custom date range</option></select></label>
-          <label>From date<input id="salesFromDate" type="date" value="${state.from}"></label>
-          <label>To date<input id="salesToDate" type="date" value="${state.to}"></label>
-          <button id="printAllSales" class="btn btn-primary sales-print-all" type="button">▣ Print All</button>
+          <label class="sales-search">Search invoice number or status<input id="salesHistorySearch" placeholder="Search invoice number or status…"></label>
         </div>
-        <div class="sales-quick-filters">
-          <button type="button" class="sales-quick active" data-quick="all">▣ All Sales (${rows.length})</button>
-          <button type="button" class="sales-quick" data-quick="today">Today</button>
-          <button type="button" class="sales-quick" data-quick="yesterday">Yesterday</button>
-          <button type="button" class="sales-quick" data-quick="week">This Week</button>
-          <button type="button" class="sales-quick" data-quick="month">This Month</button>
+        <div class="sales-period-picker">
+          <div class="sales-period-title">Period</div>
+          <div class="sales-period-buttons">
+            <button type="button" class="sales-period-btn active" data-period="daily">▦ Daily</button>
+            <button type="button" class="sales-period-btn" data-period="weekly">▦ Weekly</button>
+            <button type="button" class="sales-period-btn" data-period="monthly">▦ Monthly</button>
+            <button type="button" class="sales-period-btn" data-period="custom">▦ Custom Range</button>
+          </div>
+        </div>
+        <div class="sales-date-print-row">
+          <label>From Date<input id="salesFromDate" type="date" value="${state.from}"></label>
+          <label>To Date<input id="salesToDate" type="date" value="${state.to}"></label>
+          <button id="printAllSales" class="btn btn-primary sales-print-all" type="button">▣ Print All</button>
         </div>
         <div class="sales-history-period-note" id="salesPeriodNote"></div>
         <div class="table-wrap"><table><thead><tr><th>#</th><th>Invoice No.</th><th>Total</th><th>Status</th><th>Date & Time</th><th>Actions</th></tr></thead><tbody id="salesHistoryRows"></tbody></table></div>
@@ -1344,14 +1400,15 @@ window.WIZO_CONFIG = {
         $toast('Invoice voided successfully');await renderSalesHistory();await loadDashboard();
       });
     };
-    $id('salesPeriod').value=state.period;
-    $id('salesPeriod').addEventListener('change',e=>{
-      state.period=e.target.value;
-      if(state.period!=='custom')dateRange();
-      $id('salesFromDate').value=state.from;$id('salesToDate').value=state.to;renderRows();
-    });
-    $id('salesFromDate').addEventListener('change',e=>{state.period='custom';$id('salesPeriod').value='custom';state.from=e.target.value||todayISO;if(state.to<state.from){state.to=state.from;$id('salesToDate').value=state.to;}renderRows();});
-    $id('salesToDate').addEventListener('change',e=>{state.period='custom';$id('salesPeriod').value='custom';state.to=e.target.value||state.from;if(state.to<state.from){state.from=state.to;$id('salesFromDate').value=state.from;}renderRows();});
+    const setPeriodButtons=()=>document.querySelectorAll('.sales-period-btn').forEach(b=>b.classList.toggle('active',b.dataset.period===state.period));
+    document.querySelectorAll('.sales-period-btn').forEach(b=>b.addEventListener('click',()=>{
+      state.period=b.dataset.period;
+      if(state.period==='daily'){state.from=initialDate;state.to=initialDate;}
+      else if(state.period!=='custom')dateRange();
+      $id('salesFromDate').value=state.from;$id('salesToDate').value=state.to;setPeriodButtons();renderRows();
+    }));
+    $id('salesFromDate').addEventListener('change',e=>{state.period='custom';state.from=e.target.value||todayISO;if(state.to<state.from){state.to=state.from;$id('salesToDate').value=state.to;}setPeriodButtons();renderRows();});
+    $id('salesToDate').addEventListener('change',e=>{state.period='custom';state.to=e.target.value||state.from;if(state.to<state.from){state.from=state.to;$id('salesFromDate').value=state.from;}setPeriodButtons();renderRows();});
     $id('salesHistorySearch').addEventListener('input',e=>{state.search=e.target.value.trim().toLowerCase();renderRows();});
     $id('printAllSales').addEventListener('click',()=>{
       const list=filtered();
@@ -1522,36 +1579,6 @@ window.WIZO_CONFIG = {
       }catch(err){out.innerHTML=`<div class="panel error-panel">${escHtml(err.message||err)}<p class="muted">This report needs the relevant table and date fields to be available in Supabase. No figures have been fabricated.</p></div>`;exportRows=[];}
     }
     $('applyReportFilter').onclick=build;$('reportType').onchange=()=>{ $('moduleMount').querySelectorAll('.report-type-card').forEach(b=>b.classList.toggle('selected',b.dataset.reportType===$('reportType').value)); build(); };$('moduleMount').querySelectorAll('.report-type-card').forEach(b=>b.onclick=()=>{ $('reportType').value=b.dataset.reportType; $('moduleMount').querySelectorAll('.report-type-card').forEach(x=>x.classList.toggle('selected',x===b)); build(); });$('reportPrint').onclick=()=>{const paper=$('reportPaper');if(!paper)return showModal('Report not ready','Generate the report before printing.');const w=window.open('','_blank');if(!w)return showModal('Print blocked','Allow pop-ups to print or save as PDF.');w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>WIZO POS Report</title><style>@page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{font:11px Arial,sans-serif;color:#243943;margin:0}.report-brand-head{display:flex;gap:16px;align-items:center;border-bottom:3px solid #11998e;padding:0 0 14px;margin-bottom:18px}.report-brand-logo{width:68px;height:68px;border-radius:10px;background:#e8f5f2;display:grid;place-items:center;overflow:hidden;font-size:30px;color:#087f78}.report-brand-logo img{width:100%;height:100%;object-fit:contain}.report-brand-info{flex:1;line-height:1.6}.report-brand-info h2{font-size:19px;margin:0 0 4px}.report-brand-meta{text-align:right;display:grid;gap:5px}.report-brand-meta strong{font-size:17px}.report-brand-meta span{color:#11998e;font-weight:bold;letter-spacing:2px}.report-summary-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:15px 0}.metric-card{border:1px solid #dce7e8;border-radius:8px;padding:10px}.metric-label{font-size:9px;color:#71848a;text-transform:uppercase}.metric-value{font-size:16px;font-weight:bold;margin-top:7px;overflow-wrap:anywhere}.report-section-title{display:flex;justify-content:space-between;align-items:center;margin:20px 0 8px}.report-section-title h3{margin:0;font-size:14px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #dce5e7;padding:7px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#edf5f4;text-transform:capitalize}.report-signatures{display:flex;justify-content:space-between;margin:35px 0 20px;padding-top:12px;border-top:1px solid #ddd}.report-paper-footer{text-align:center;color:#71848a;border-top:1px solid #ddd;padding-top:10px}@media print{tr{break-inside:avoid}}
-    /* Sales History premium responsive layout */
-    .sales-history-panel{padding:0!important;overflow:hidden!important;border:1px solid #dce7f0!important;border-radius:16px!important;background:#fff!important;box-shadow:0 8px 24px rgba(21,54,87,.06)!important}
-    .sales-history-summary{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:12px!important;padding:18px 18px 14px!important}
-    .sales-history-metric{display:flex!important;flex-direction:column!important;justify-content:center!important;gap:7px!important;min-height:82px!important;border:1px solid #dce8f5!important;border-radius:13px!important;padding:14px 16px!important;background:linear-gradient(135deg,#f7fbff,#edf5ff)!important;min-width:0!important}
-    .sales-history-metric small{display:block!important;color:#657b94!important;font-size:10px!important;font-weight:800!important;letter-spacing:.7px!important;line-height:1.3!important}
-    .sales-history-metric strong{display:block!important;color:#102f58!important;font-size:24px!important;line-height:1.1!important;margin:0!important;overflow-wrap:anywhere!important}
-    .sales-history-controls{display:grid!important;grid-template-columns:minmax(210px,1.6fr) minmax(125px,.7fr) minmax(145px,.9fr) auto!important;align-items:end!important;gap:12px!important;padding:8px 18px 14px!important}
-    .sales-history-controls label{display:grid!important;gap:7px!important;min-width:0!important;color:#52677e!important;font-weight:700!important;font-size:12px!important}
-    .sales-history-controls input,.sales-history-controls select{width:100%!important;min-width:0!important;min-height:45px!important;border:1px solid #d5e1ee!important;border-radius:10px!important;padding:10px 12px!important;background:#fff!important;color:#193452!important;box-sizing:border-box!important}
-    .sales-history-controls .sales-search{grid-column:auto!important}
-    .sales-print-all{min-height:45px!important;white-space:nowrap!important;border-radius:10px!important;background:#075bd8!important;color:#fff!important;border:0!important;padding:0 20px!important;font-weight:800!important;box-shadow:0 4px 10px rgba(7,91,216,.2)!important}
-    .sales-quick-filters{display:flex!important;align-items:center!important;gap:9px!important;flex-wrap:wrap!important;padding:0 18px 14px!important}
-    .sales-quick{border:1px solid #d6e2ef!important;border-radius:10px!important;background:#fff!important;color:#193452!important;padding:10px 14px!important;font-weight:750!important;font-size:12px!important;cursor:pointer!important}
-    .sales-quick.active{background:#075bd8!important;color:#fff!important;border-color:#075bd8!important;box-shadow:0 4px 10px rgba(7,91,216,.16)!important}
-    .sales-history-period-note{padding:0 18px 11px!important;color:#788b9e!important;font-size:11px!important}
-    .sales-history-panel .table-wrap{overflow-x:auto!important;border-top:1px solid #e5edf5!important}
-    .sales-history-panel table{width:100%!important;min-width:850px!important;border-collapse:separate!important;border-spacing:0!important}
-    .sales-history-panel thead th{background:#eaf3ff!important;color:#163d70!important;font-size:11px!important;font-weight:800!important;letter-spacing:.2px!important;padding:13px 12px!important;white-space:nowrap!important;border-bottom:1px solid #d7e5f5!important}
-    .sales-history-panel tbody td{padding:12px!important;border-bottom:1px solid #edf1f6!important;color:#263d55!important;font-size:12px!important;vertical-align:middle!important}
-    .sales-history-panel tbody tr:hover{background:#f8fbff!important}
-    .sales-invoice-number{color:#183b63!important;white-space:nowrap!important}
-    .sales-copy{margin-left:6px!important;border:0!important;background:transparent!important;color:#1762c4!important;cursor:pointer!important;font-size:16px!important}
-    .sales-amount{color:#17803c!important;white-space:nowrap!important}
-    .sales-actions{display:flex!important;align-items:center!important;gap:5px!important;flex-wrap:nowrap!important}
-    .sales-actions .text-button{border:1px solid #d7e5f5!important;border-radius:8px!important;background:#f1f7ff!important;color:#174a83!important;padding:7px 9px!important;font-size:11px!important;font-weight:750!important;white-space:nowrap!important}
-    .sales-actions .text-button.danger{background:#fff2f2!important;border-color:#f3dada!important;color:#a53a3a!important}
-    .sales-history-footer{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;flex-wrap:wrap!important;padding:15px 18px!important;border-top:1px solid #e5edf5!important;background:#fbfdff!important}
-    .sales-history-footer strong{color:#087f42!important;font-size:15px!important;background:#effaf3!important;border:1px solid #d4efdd!important;border-radius:10px!important;padding:10px 14px!important}
-    @media(max-width:1050px){.sales-history-controls{grid-template-columns:minmax(180px,1fr) minmax(130px,.7fr)!important}.sales-search{grid-column:1/-1!important}.sales-print-all{width:100%!important}}
-    @media(max-width:650px){.sales-history-summary{grid-template-columns:repeat(2,minmax(0,1fr))!important;padding:12px!important;gap:8px!important}.sales-history-metric{min-height:70px!important;padding:11px!important}.sales-history-metric strong{font-size:20px!important}.sales-history-controls{grid-template-columns:1fr!important;padding:8px 12px 12px!important}.sales-search{grid-column:auto!important}.sales-quick-filters{padding:0 12px 12px!important;gap:7px!important}.sales-quick{padding:9px 10px!important}.sales-history-period-note{padding:0 12px 10px!important}.sales-history-footer{padding:12px!important;align-items:flex-start!important;flex-direction:column!important}.sales-history-footer strong{font-size:13px!important}}
 </style></head><body>${paper.innerHTML}<script>window.onload=()=>setTimeout(()=>{window.focus();window.print()},250)<\/script></body></html>`);w.document.close();};
     $('reportExcel').onclick=()=>exportReportCSV(exportRows.length?exportRows:[['Generate report first']]);await build();
   }
