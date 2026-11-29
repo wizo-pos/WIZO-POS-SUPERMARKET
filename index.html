@@ -1243,7 +1243,11 @@ window.WIZO_CONFIG = {
   "use strict";
   const cfg=window.WIZO_CONFIG||{};
   const ready=!!(window.supabase&&cfg.SUPABASE_URL&&cfg.SUPABASE_PUBLISHABLE_KEY);
-  const db=ready?window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_PUBLISHABLE_KEY):null;
+  // Keep the Supabase login across normal refreshes and hard refreshes (Ctrl+Shift+R).
+  // Never clear auth storage during a page reload; only the explicit Sign out button signs out.
+  const db=ready?window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_PUBLISHABLE_KEY,{
+    auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage}
+  }):null;
   const $=id=>document.getElementById(id);
   let user=null,businessId=null,businessName='',currency='SAR',memberRole='',isSuperAdmin=false,cart=[],currentPage='dashboard',liveChannel=null,refreshTimer=null,receiptProfile={};
   // Role permissions agreed for WIZO POS. These UI checks complement (never replace) Supabase RLS/RPC enforcement.
@@ -1964,6 +1968,16 @@ window.WIZO_CONFIG = {
     w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Sales receipt</title></head><body style="font:14px Arial;padding:24px;text-align:center">Loading receipt…</body></html>');
     w.document.close();
     try{
+      // Re-fetch the complete persisted sale row so historical receipts always
+      // receive VAT fields (vat_amount, tax_rate, tax_name), even if the list
+      // view passed a reduced sale object.
+      if(sale?.id){
+        const {data:fullSale,error:fullSaleError}=await db.from('sales')
+          .select('id,business_id,invoice_number,cashier_id,subtotal,discount,vat_amount,tax_rate,tax_name,total,currency,status,created_at,payment_method')
+          .eq('business_id',businessId).eq('id',sale.id).maybeSingle();
+        if(fullSaleError)throw fullSaleError;
+        if(fullSale)sale={...sale,...fullSale};
+      }
       const {data:itemData,error:itemError}=await db.from('sale_items').select('*').eq('sale_id',sale.id);
       if(itemError)throw itemError;
       const items=itemData||[];
@@ -2437,24 +2451,12 @@ window.WIZO_CONFIG = {
   async function init(){wire();if(!ready){$('connectionText').textContent='Configuration missing';return;}const {data:{session}}=await db.auth.getSession();if(session){user=session.user;await loadWorkspace()}else showAuth();db.auth.onAuthStateChange((event,session)=>{if(session?.user){user=session.user;loadWorkspace()}else if(event==='SIGNED_OUT')showAuth()});}
   document.addEventListener('DOMContentLoaded',()=>{
     const refreshButton=document.getElementById('appRefreshBtn');
-    if(refreshButton)refreshButton.addEventListener('click',async()=>{
-      if(refreshButton.disabled)return;
+    if(refreshButton)refreshButton.addEventListener('click',()=>{
+      // Full document reload. Supabase auth session remains in localStorage.
+      // This does not call signOut() and does not clear browser storage.
       refreshButton.disabled=true;
-      const original=refreshButton.innerHTML;
       refreshButton.innerHTML='<span aria-hidden="true">⟳</span>';
-      try{
-        if(typeof navigate==='function' && typeof currentPage!=='undefined'){
-          await navigate(currentPage);
-        }else if(typeof loadWorkspace==='function'){
-          await loadWorkspace();
-        }
-      }catch(error){
-        console.error('Current page refresh failed:',error);
-        if(typeof showModal==='function')showModal('Refresh failed',error?.message||'Please try again.');
-      }finally{
-        refreshButton.disabled=false;
-        refreshButton.innerHTML=original;
-      }
+      window.location.reload();
     });
   });
   document.addEventListener('DOMContentLoaded',init);
