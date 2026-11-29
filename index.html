@@ -838,7 +838,7 @@
         <section id="productsPage" class="page hidden">
           <div class="section-toolbar"><div><h2 data-product-i18n="heading">Products & Stock</h2><p class="muted" data-product-i18n="subtitle">Manage your supermarket product catalogue.</p></div><button id="addProductBtn" class="btn btn-primary" data-product-i18n="add">＋ Add product</button></div>
           <div class="panel table-panel"><div class="table-tools"><input id="productSearch" placeholder="Search products or barcode…" data-product-placeholder="search"><span id="productCount" class="muted">0 products</span></div><div class="table-wrap"><table><thead><tr><th data-product-i18n="product">Product</th><th data-product-i18n="barcode">Barcode</th><th data-product-i18n="unit">Unit</th><th data-product-i18n="cost">Cost price</th><th data-product-i18n="selling">Selling price</th><th data-product-i18n="stock">Stock</th><th data-product-i18n="actions">Actions</th></tr></thead><tbody id="productsTable"><tr><td colspan="6" class="empty-state">No products yet. Add your first product.</td></tr></tbody></table></div></div>
-          <div id="productFormWrap" class="panel form-panel hidden"><div class="panel-head"><div><h3 data-product-i18n="addTitle">Add a product</h3><p class="muted" data-product-i18n="formSubtitle">Product details and pricing</p></div><button id="closeProductForm" class="icon-btn" type="button">✕</button></div><form id="productForm" class="product-form"><label><span data-product-i18n="name">Product name</span><input id="productName" required></label><label><span data-product-i18n="baseUnit">Base unit (smallest unit)</span><select id="productUnit"><option value="piece">piece</option><option value="bottle">bottle</option><option value="can">can</option><option value="sachet">sachet</option><option value="pack">pack</option><option value="box">box</option><option value="carton">carton</option><option value="dozen">dozen</option><option value="kg">kg</option><option value="gram">gram</option><option value="mg">mg</option><option value="liter">liter</option><option value="ml">ml</option><option value="meter">meter</option><option value="cm">cm</option><option value="roll">roll</option><option value="pair">pair</option></select></label><label><span data-product-i18n="baseBarcode">Piece / Base-unit barcode</span><div class="barcode-field-control"><input id="productBarcode" inputmode="numeric" autocomplete="off" placeholder="Scan or type piece barcode"><button class="barcode-scan-btn" type="button" data-scan-target="productBarcode" aria-label="Scan piece barcode">▥ Scan</button></div></label><label><span data-product-i18n="basePurchase">Base-unit purchase price</span><input id="basePurchasePrice" type="number" min="0" step="0.0001" value="0" required placeholder="Auto-calculated from package price" readonly></label><label><span data-product-i18n="baseSelling">Base-unit selling price</span><input id="sellingPrice" type="number" min="0" step="0.01" required placeholder="e.g. 17.00"></label><label><span data-product-i18n="packageUnit">Package / larger unit (optional)</span><select id="packageUnitName">
+          <div id="productFormWrap" class="panel form-panel hidden"><div class="panel-head"><div><h3 data-product-i18n="addTitle">Add a product</h3><p class="muted" data-product-i18n="formSubtitle">Product details and pricing</p></div><button id="closeProductForm" class="icon-btn" type="button">✕</button></div><form id="productForm" class="product-form"><label><span data-product-i18n="name">Product name</span><input id="productName" required></label><label><span data-product-i18n="baseUnit">Base unit (smallest unit)</span><select id="productUnit"><option value="piece">piece</option><option value="bottle">bottle</option><option value="can">can</option><option value="sachet">sachet</option><option value="pack">pack</option><option value="box">box</option><option value="carton">carton</option><option value="dozen">dozen</option><option value="kg">kg</option><option value="gram">gram</option><option value="mg">mg</option><option value="liter">liter</option><option value="ml">ml</option><option value="meter">meter</option><option value="cm">cm</option><option value="roll">roll</option><option value="pair">pair</option></select></label><label><span data-product-i18n="baseBarcode">Piece / Base-unit barcode</span><div class="barcode-field-control"><input id="productBarcode" inputmode="numeric" autocomplete="off" placeholder="Scan or type piece barcode"><button class="barcode-scan-btn" type="button" data-scan-target="productBarcode" aria-label="Scan piece barcode">▥ Scan</button></div></label><label><span data-product-i18n="basePurchase">Base-unit purchase price</span><input id="basePurchasePrice" type="number" min="0" step="0.0001" value="0" required placeholder="Auto-calculated from package price" readonly></label><label><span data-product-i18n="baseSelling">Base-unit selling price</span><input id="sellingPrice" type="number" min="0" step="0.0001" required placeholder="Auto-calculated from package price"></label><label><span data-product-i18n="packageUnit">Package / larger unit (optional)</span><select id="packageUnitName">
 <option value="">None</option>
 <option value="piece">piece</option><option value="bottle">bottle</option><option value="can">can</option><option value="sachet">sachet</option>
 <option value="pack">pack</option><option value="box">box</option><option value="carton">carton</option><option value="dozen">dozen</option>
@@ -1629,9 +1629,27 @@ window.WIZO_CONFIG = {
       el.innerHTML=`Enter a package unit, units per package and package purchase price. The app will calculate purchase cost per ${esc(base)} and opening stock automatically.`;
     }
   }
-  ['packageUnitName','packageFactor','costPrice','packageSellingPrice','sellingPrice','openingPackageQty','productUnit'].forEach(id=>{
-    $(id)?.addEventListener('input',updateProductUnitPreview);
-    $(id)?.addEventListener('change',updateProductUnitPreview);
+  // Keep package and base-unit selling prices synchronized.
+  // The field the Owner edits becomes the source; the other is calculated.
+  function syncProductSellingPrices(sourceId){
+    const factor=Number($('packageFactor')?.value||0);
+    const hasPackage=!!$('packageUnitName')?.value && Number.isFinite(factor) && factor>0;
+    if(!hasPackage)return;
+    if(sourceId==='packageSellingPrice'){
+      const packagePrice=Number($('packageSellingPrice').value||0);
+      $('sellingPrice').value=Number.isFinite(packagePrice)?(packagePrice/factor).toFixed(4):'0';
+    }else if(sourceId==='sellingPrice'){
+      const basePrice=Number($('sellingPrice').value||0);
+      $('packageSellingPrice').value=Number.isFinite(basePrice)?(basePrice*factor).toFixed(2):'0';
+    }
+  }
+  ['packageUnitName','packageFactor','costPrice','openingPackageQty','productUnit'].forEach(id=>{
+    $(id)?.addEventListener('input',()=>updateProductUnitPreview());
+    $(id)?.addEventListener('change',()=>updateProductUnitPreview());
+  });
+  ['packageSellingPrice','sellingPrice'].forEach(id=>{
+    $(id)?.addEventListener('input',()=>{syncProductSellingPrices(id);updateProductUnitPreview();});
+    $(id)?.addEventListener('change',()=>{syncProductSellingPrices(id);updateProductUnitPreview();});
   });
   $('addProductBtn')?.addEventListener('click',()=>setTimeout(updateProductUnitPreview,0));
 
