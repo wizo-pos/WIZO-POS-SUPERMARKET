@@ -939,8 +939,8 @@
               </div>
             </div>
             <div class="panel settings-panel settings-section settings-danger-section">
-              <div class="settings-section-head"><span class="settings-icon danger-icon">!</span><div><h3>Danger Zone</h3><p class="muted">This action permanently removes operational records from this business.</p></div></div>
-              <div class="settings-row danger-setting"><div><b>Delete all business data</b><div class="muted">Login accounts, business workspace and member access are kept. This action cannot be undone. Download a backup first.</div></div><button id="deleteBusinessDataBtn" class="btn btn-danger" type="button">Delete All Data</button></div>
+              <div class="settings-section-head"><span class="settings-icon danger-icon">!</span><div><h3>Danger Zone</h3><p class="muted">This action permanently removes operational records, resets invoice numbering to INV-000001, and keeps your VAT settings.</p></div></div>
+              <div class="settings-row danger-setting"><div><b>Delete all business data</b><div class="muted">Login accounts, business workspace, member access and VAT settings are kept. Invoice numbering resets to INV-000001. This action cannot be undone. Download a backup first.</div></div><button id="deleteBusinessDataBtn" class="btn btn-danger" type="button">Delete All Data</button></div>
             </div>
           </div>
         </section>
@@ -1853,16 +1853,18 @@ window.WIZO_CONFIG = {
         p_payment_method:paymentMethod
       });
       if(error){if(receiptWindow)receiptWindow.close();return showModal('Checkout failed',error.message);}
+      if(typeof data!=='string'||!data.trim()){if(receiptWindow)receiptWindow.close();return showModal('Invoice number missing','Supabase did not return an invoice number. Check Sales History before attempting another payment.');}
+      const invoiceNumber=data.trim();
       const previewTax=calcPosTax(subtotal,discount);
       let savedSale={subtotal,discount,vat_amount:previewTax.vat,tax_rate:posTaxRate,tax_name:posTaxName,total:previewTax.total};
       if(data){
-        const {data:saved,error:savedError}=await db.from('sales').select('subtotal,discount,vat_amount,tax_rate,tax_name,total,currency,created_at').eq('business_id',businessId).eq('invoice_number',data).maybeSingle();
+        const {data:saved,error:savedError}=await db.from('sales').select('subtotal,discount,vat_amount,tax_rate,tax_name,total,currency,created_at').eq('business_id',businessId).eq('invoice_number',invoiceNumber).maybeSingle();
         if(!savedError&&saved)savedSale={...savedSale,...saved};
       }
       const receiptSubtotal=Number(savedSale.subtotal??subtotal),receiptDiscount=Number(savedSale.discount??discount),receiptVat=Number(savedSale.vat_amount??previewTax.vat),receiptRate=Number(savedSale.tax_rate??posTaxRate),receiptTaxName=savedSale.tax_name||posTaxName,receiptTotal=Number(savedSale.total??previewTax.total);
       if(receiptWindow){
         const receiptRows=receiptItems.map(x=>`<tr><td>${esc(x.name)}<small>${esc(x.unit_name)} · ${money(x.price)} each</small></td><td class="qty">${x.quantity}</td><td class="amount">${money(x.price*x.quantity)}</td></tr>`).join('');
-        const receiptHtml=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Receipt ${esc(data||'')}</title><style>
+        const receiptHtml=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Receipt ${esc(invoiceNumber)}</title><style>
           @page{size:80mm auto;margin:3mm}*{box-sizing:border-box}body{width:74mm;max-width:74mm;margin:0 auto;padding:3mm 0;color:#111;font:12px Arial,sans-serif}
           .center{text-align:center}.logo{display:block;max-width:24mm;max-height:20mm;object-fit:contain;margin:0 auto 5px}.store{font-size:18px;font-weight:800;margin:4px 0}.sub{font-size:10px;color:#444;line-height:1.5}
           .rule{border-top:1px dashed #333;margin:9px 0}.meta{font-size:10px;line-height:1.7}
@@ -1871,7 +1873,7 @@ window.WIZO_CONFIG = {
           .qr-wrap{display:grid;justify-items:center;gap:4px;margin:12px auto 8px;page-break-inside:avoid}.qr-wrap #receiptQr{width:116px;height:116px}.qr-wrap img,.qr-wrap canvas{display:block;width:116px;height:116px}.qr-wrap small{font-size:8px;color:#444}.thanks{font-weight:700;margin-top:12px}.foot{font-size:9px;margin-top:7px;color:#444}
         </style></head><body>
           <div class="center">${receiptProfile.logo_data_url?`<img class="logo" src="${receiptProfile.logo_data_url}" alt="Store logo">`:''}<div class="store">${esc(receiptProfile.business_name||businessName||'WIZO POS')}</div>${receiptProfile.owner_name?`<div class="sub">Owner: ${esc(receiptProfile.owner_name)}</div>`:''}${receiptProfile.phone?`<div class="sub">${esc(receiptProfile.phone)}</div>`:''}${receiptProfile.email?`<div class="sub">${esc(receiptProfile.email)}</div>`:''}${receiptProfile.address?`<div class="sub">${esc(receiptProfile.address)}</div>`:''}${receiptProfile.vat_number?`<div class="sub">VAT: ${esc(receiptProfile.vat_number)}</div>`:''}<div class="sub">SALES RECEIPT</div></div>
-          <div class="rule"></div><div class="meta">Invoice: ${esc(data||'—')}<br>Date: ${new Date().toLocaleString()}<br>Cashier: ${esc(user?.email||'—')}</div>
+          <div class="rule"></div><div class="meta">Invoice: ${esc(invoiceNumber)}<br>Date: ${new Date().toLocaleString()}<br>Cashier: ${esc(user?.email||'—')}</div>
           <div class="rule"></div><table><tbody>${receiptRows}</tbody></table><div class="rule"></div>
           <div class="totals"><div><span>Subtotal</span><b>${money(receiptSubtotal)}</b></div><div><span>Discount</span><b>${money(receiptDiscount)}</b></div><div><span>${esc(receiptTaxName)} (${receiptRate}%)</span><b>${money(receiptVat)}</b></div><div class="grand"><span>TOTAL</span><strong>${money(receiptTotal)}</strong></div><div><span>Payment</span><b>${esc(paymentMethod.toUpperCase())}</b></div></div>
           <div class="qr-wrap"><div id="receiptQr"></div><small>Scan for invoice details</small></div><div class="center thanks">${esc(receiptProfile.footer||"Thank you for shopping!")}</div><div class="center foot">Powered by WIZO POS</div>
@@ -1882,7 +1884,7 @@ window.WIZO_CONFIG = {
           <\/script></body></html>`;
         receiptWindow.document.open();receiptWindow.document.write(receiptHtml);receiptWindow.document.close();
       }else{
-        showModal('Sale completed — printer window blocked',`Invoice: ${data}. Allow pop-ups for this WIZO POS site to print receipts automatically.`);
+        showModal('Sale completed — printer window blocked',`Invoice: ${invoiceNumber}. Allow pop-ups for this WIZO POS site to print receipts automatically.`);
       }
       cart=[];$toast('Sale completed');showModal('Sale completed',`Invoice: ${data}`);
       await loadDashboard();renderPOS();
@@ -2407,9 +2409,9 @@ window.WIZO_CONFIG = {
   async function deleteBusinessData(){
     if(memberRole!=='owner')return showModal('Access denied','Only the Owner can delete business data.');
     if(!businessId)return showModal('Delete unavailable','No active business was found.');
-    const typed=prompt('This permanently deletes all operational records for '+businessName+'. Business workspace, login accounts, members and Super Admin access will remain. Type DELETE to continue.');
+    const typed=prompt('This permanently deletes all operational records for '+businessName+'. Business workspace, login accounts, members, Super Admin access and VAT settings will remain. Invoice numbering will reset to INV-000001. Type DELETE to continue.');
     if(typed!=='DELETE')return;
-    if(!confirm('FINAL CONFIRMATION: permanently clear all operational data for '+businessName+'? Login accounts and business access will remain. This cannot be undone.'))return;
+    if(!confirm('FINAL CONFIRMATION: permanently clear all operational data for '+businessName+'? Login accounts, business access and VAT settings will remain. The next invoice number will be INV-000001. This cannot be undone.'))return;
     const btn=$('deleteBusinessDataBtn');
     const status=$('dataToolsStatus');
     btn.disabled=true;
@@ -2417,7 +2419,7 @@ window.WIZO_CONFIG = {
     try{
       const {error}=await db.rpc('wizo_delete_all_business_data',{p_business_id:businessId});
       if(error)throw error;
-      status.textContent='All operational business data was deleted successfully. Login accounts, business access and Super Admin access were preserved.';
+      status.textContent='All operational business data was deleted successfully. Invoice numbering has been reset; the next sale will use INV-000001. Login accounts, business access, Super Admin access and VAT settings were preserved.';
       $toast('Business data deleted successfully');
       if(currentPage==='sales-history'||currentPage==='sales')await renderSalesHistory();
       else await loadDashboard();
