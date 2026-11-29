@@ -68,7 +68,10 @@
     @media(max-width:600px){.settings-intro{align-items:flex-start;flex-direction:column}.settings-section{padding:16px}.settings-access-list>div{grid-template-columns:95px 1fr}.settings-file-actions{width:100%}}
 
   
-/* WIZO POS professional dashboard refresh */
+
+    .purchase-purpose-note{margin:8px 0 0;padding:10px 13px;border:1px solid #f0d9a8;background:#fff9eb;color:#76551b;border-radius:9px;font-size:11px;line-height:1.6;max-width:900px}
+
+    /* WIZO POS professional dashboard refresh */
 .dashboard-welcome{padding:22px 24px;background:linear-gradient(115deg,#102f3b 0%,#155568 58%,#168f88 100%);border-radius:16px;color:#fff;margin-bottom:18px}
 .dashboard-welcome .eyebrow{color:#9fe5d9}.dashboard-welcome h2{color:#fff;font-size:26px}.dashboard-welcome p{color:#d5e9eb!important}
 .dashboard-welcome .btn-light{background:#ffffff;color:#126b69;border:1px solid #ffffff}
@@ -1451,6 +1454,19 @@ window.WIZO_CONFIG = {
   Object.keys(PAGE_UI_TRANSLATIONS).forEach(lang=>Object.assign(EXTRA_UI[lang]||(EXTRA_UI[lang]={}),PAGE_UI_TRANSLATIONS[lang]));
 
 
+
+  // Clarify the difference between opening inventory and a real supplier purchase.
+  const PURCHASE_PURPOSE_TRANSLATIONS = {
+    en: 'Use this form only when you actually buy stock from a supplier. Opening stock entered when creating a product is not a purchase and must not be entered here.',
+    om: "Foormii kana yeroo meeshaa dhiyeessaa irraa dhugumaan bitu qofa fayyadami. Kuusaan jalqabaa yeroo oomisha galchitu galmeessite bittaa miti; asitti irra deebi'ii hin galchin.",
+    ar: 'استخدم هذا النموذج فقط عند شراء مخزون فعليًا من المورد. المخزون الافتتاحي الذي أُدخل عند إنشاء المنتج ليس عملية شراء، فلا تسجله هنا.'
+  };
+  function applyPurchasePurposeLanguage(root=document){
+    const lang=$('languageSelect')?.value||'en';
+    const text=PURCHASE_PURPOSE_TRANSLATIONS[lang]||PURCHASE_PURPOSE_TRANSLATIONS.en;
+    root.querySelectorAll?.('[data-purchase-purpose-note]').forEach(el=>{el.textContent=text;});
+  }
+
   function applyExtraLanguage(root=document){
     const lang=$('languageSelect')?.value||$('authLanguage')?.value||'en';
     const dict=EXTRA_UI[lang]||EXTRA_UI.en||{};
@@ -1504,6 +1520,7 @@ window.WIZO_CONFIG = {
     document.documentElement.dataset.language=lang;
     applyProductLanguage();
     applyExtraLanguage(document);
+    applyPurchasePurposeLanguage(document);
     if(typeof updateProductUnitPreview==='function')updateProductUnitPreview();
   }
   async function saveLanguagePreference(lang){
@@ -1889,8 +1906,8 @@ window.WIZO_CONFIG = {
       </form><p class="action-note" id="integratedUnitBarcodeHint">Example: 1 carton = 24 bottles. Enter 24 as the conversion factor. You can also add its barcode here.</p></div>
       <div class="panel table-panel" style="margin-top:14px"><div class="table-tools"><b>Product units</b><span>${units.length} units</span></div><div class="table-wrap"><table><thead><tr><th>Product</th><th>Unit</th><th>Conversion</th><th>Selling price</th><th>Purchase price</th><th>Type</th><th>Actions</th></tr></thead><tbody>${units.map(u=>`<tr><td>${esc(pmap[u.product_id]||'Unknown')}</td><td>${esc(u.unit_name)}</td><td>×${u.conversion_factor}</td><td>${money(u.selling_price)}</td><td>${money(u.purchase_price)}</td><td>${u.is_base?'Base unit':'Additional unit'}</td><td><div class="row-actions">${memberRole==='owner'?`<button class="text-button" data-unit-edit="${u.id}">Edit</button>`:''}<button class="text-button" data-unit-print="${u.id}">Print</button></div></td></tr>`).join('')||'<tr><td colspan="7" class="empty-state">No units found. Add a product first or run the multi-unit SQL upgrade.</td></tr>'}</tbody></table></div></div>
       <div class="panel table-panel" style="margin-top:14px"><div class="table-tools"><b>Barcode list</b><span>${barcodes.length} barcodes</span></div><div class="table-wrap"><table><thead><tr><th>Barcode</th><th>Product</th><th>Unit</th><th>Actions</th></tr></thead><tbody>${barcodes.map(b=>{const u=units.find(x=>x.id===b.unit_id);return `<tr><td>${esc(b.barcode)}</td><td>${esc(pmap[b.product_id]||'Unknown')}</td><td>${esc(u?.unit_name||'—')}</td><td><div class="row-actions">${memberRole==='owner'?`<button class="text-button" data-barcode-edit="${b.id}">Edit</button>`:''}<button class="text-button" data-barcode-print="${b.id}">Print</button></div></td></tr>`}).join('')||'<tr><td colspan="4" class="empty-state">No barcodes registered.</td></tr>'}</tbody></table></div></div>
-      <div class="section-toolbar" style="margin-top:30px"><div><h2>Purchase & Stock Entry</h2><p class="muted">Record supplier purchases. Stock increases automatically after saving.</p></div></div>
-      <div class="panel form-panel"><h3>Purchase & Stock Entry</h3><form id="integratedPurchaseForm" class="module-form">
+      <div class="section-toolbar" style="margin-top:30px"><div><h2>Purchase & Stock Entry</h2><p class="muted">Record supplier purchases. Stock increases automatically after saving.</p><p class="purchase-purpose-note" data-purchase-purpose-note></p></div></div>
+      <div class="panel form-panel"><h3>Purchase & Stock Entry</h3><p class="purchase-purpose-note" data-purchase-purpose-note></p><form id="integratedPurchaseForm" class="module-form">
         <label>Product type<select name="product_mode" id="integratedPurchaseMode"><option value="existing">Existing product</option><option value="new">＋ Create new product and purchase</option></select></label>
         <div id="integratedExistingProductWrap"><label>Product<select name="product_id" id="integratedPurchaseProduct">${productOptions}</select></label><label>Purchase unit<select name="unit_id" id="integratedPurchaseUnit"></select></label></div>
         <div id="integratedNewProductWrap" class="hidden">
@@ -2339,7 +2356,7 @@ window.WIZO_CONFIG = {
     if(purchaseIds.length){const {data,error}=await db.from('purchase_items').select('purchase_id,product_id,unit_id,product_name,quantity,unit_cost,line_total,unit_name,base_quantity').in('purchase_id',purchaseIds);if(error)console.warn('Purchase items history:',error.message);itemRows=data||[];}
     const supplierNames=Object.fromEntries((suppliers||[]).map(x=>[x.id,x.name]));
     const itemsByPurchase={};itemRows.forEach(x=>{(itemsByPurchase[x.purchase_id]||(itemsByPurchase[x.purchase_id]=[])).push(x)});
-    $('moduleMount').innerHTML=`<div class="section-toolbar"><div><h2>Purchases</h2><p class="muted">Record supplier purchases and automatically increase stock.</p></div></div><div class="panel"><form id="purchaseForm" class="module-form">
+    $('moduleMount').innerHTML=`<div class="section-toolbar"><div><h2>Purchases</h2><p class="muted">Record supplier purchases and automatically increase stock.</p><p class="purchase-purpose-note" data-purchase-purpose-note></p></div></div><div class="panel"><form id="purchaseForm" class="module-form">
       <label>Product type<select name="product_mode" id="purchaseMode"><option value="existing">Existing product</option><option value="new">＋ Create new product and purchase</option></select></label>
       <div id="purchaseExistingWrap"><label>Scan piece or package barcode<div class="barcode-field-control"><input id="purchaseBarcodeLookup" inputmode="numeric" autocomplete="off" placeholder="Scan barcode to select product and unit"><button class="barcode-scan-btn" type="button" data-scan-target="purchaseBarcodeLookup" aria-label="Scan purchase barcode">▥ Scan</button></div></label><label>Product<select name="product_id" id="purchaseProduct">${products.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label><label>Purchase unit<select name="unit_id" id="purchaseUnit"></select></label></div>
       <div id="purchaseNewWrap" class="hidden">
@@ -2486,7 +2503,7 @@ window.WIZO_CONFIG = {
     $('moduleMount').querySelectorAll('[data-admin-extend]').forEach(b=>b.onclick=async()=>{if(!confirm('Extend this business subscription by 30 days?'))return;const row=(rows||[]).find(x=>x.business_id===b.dataset.adminExtend);const base=row?.current_period_end&&new Date(row.current_period_end)>new Date()?new Date(row.current_period_end):new Date();base.setDate(base.getDate()+30);const {error}=await db.rpc('wizo_admin_set_subscription',{p_business_id:b.dataset.adminExtend,p_status:'active',p_plan_name:null,p_period_end:base.toISOString(),p_payment_amount:null,p_payment_currency:null,p_admin_note:'Extended by Super Admin for 30 days'});if(error)return showModal('Extension failed',error.message);$toast('Subscription extended by 30 days');await renderSuperAdmin();});
     $('moduleMount').querySelectorAll('[data-admin-manage]').forEach(b=>b.onclick=async()=>{const row=(rows||[]).find(x=>x.business_id===b.dataset.adminManage);const status=prompt('Subscription status: trialing, active, past_due, suspended, cancelled, expired',row?.subscription_status||'active');if(!status)return;const allowed=['trialing','active','past_due','suspended','cancelled','expired'];if(!allowed.includes(status))return showModal('Invalid status','Choose one of: '+allowed.join(', '));const plan=prompt('Plan name',row?.plan_name||'Free Trial');const end=prompt('Period end date (YYYY-MM-DD); leave blank to keep current',row?.current_period_end?new Date(row.current_period_end).toISOString().slice(0,10):'');const amount=prompt('Last payment amount (SAR); leave blank to keep current','');const note=prompt('Admin note (optional)','');const {error}=await db.rpc('wizo_admin_set_subscription',{p_business_id:b.dataset.adminManage,p_status:status,p_plan_name:plan||null,p_period_end:end?new Date(end+'T23:59:59Z').toISOString():null,p_payment_amount:amount===''?null:Number(amount),p_payment_currency:'SAR',p_admin_note:note||null});if(error)return showModal('Subscription update failed',error.message);$toast('Subscription updated');await renderSuperAdmin();});
   }
-  async function navigate(page){if(page==='barcode'||page==='purchases')page='products';if(!requirePageAccess(page))return;currentPage=page;if(page==='super-admin'&&!isSuperAdmin)return showModal('Access denied','Super Admin only.');document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));const staticPage=['dashboard','products','settings'].includes(page);const id=page==='dashboard'?'dashboardPage':page==='products'?'productsPage':page==='settings'?'settingsPage':'modulePage';$(id).classList.remove('hidden');$('pageTitle').textContent=titles[page]||page;$('sidebar').classList.remove('open');if(page==='dashboard')await loadDashboard();else if(page==='products'){await loadProducts();await renderProductManagementExtras();}else if(page==='pos')await renderPOS();else if(page==='barcode')await renderBarcode();else if(page==='low-stock')await renderLowStock();else if(page==='stock-adjustment')await renderAdjust();else if(page==='tax')await renderTax();else if(page==='purchases')await renderPurchase();else if(page==='returns')await renderReturn();else if(page==='sales-history'||page==='sales')await renderSalesHistory();else if(page==='reports'){if(memberRole==='cashier')await renderCashierReports();else if(memberRole==='manager')await renderLimitedReports();else await renderReports();}else if(page==='super-admin')await renderSuperAdmin();else if(page==='cashiers'||page==='managers')await renderStaffManagement(page);else if(modules[page])await renderGeneric(page);else $('moduleMount').innerHTML='<div class="panel">This page is not configured.</div>';applyExtraLanguage(document);applyLanguage();}
+  async function navigate(page){if(page==='barcode'||page==='purchases')page='products';if(!requirePageAccess(page))return;currentPage=page;if(page==='super-admin'&&!isSuperAdmin)return showModal('Access denied','Super Admin only.');document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));const staticPage=['dashboard','products','settings'].includes(page);const id=page==='dashboard'?'dashboardPage':page==='products'?'productsPage':page==='settings'?'settingsPage':'modulePage';$(id).classList.remove('hidden');$('pageTitle').textContent=titles[page]||page;$('sidebar').classList.remove('open');if(page==='dashboard')await loadDashboard();else if(page==='products'){await loadProducts();await renderProductManagementExtras();}else if(page==='pos')await renderPOS();else if(page==='barcode')await renderBarcode();else if(page==='low-stock')await renderLowStock();else if(page==='stock-adjustment')await renderAdjust();else if(page==='tax')await renderTax();else if(page==='purchases')await renderPurchase();else if(page==='returns')await renderReturn();else if(page==='sales-history'||page==='sales')await renderSalesHistory();else if(page==='reports'){if(memberRole==='cashier')await renderCashierReports();else if(memberRole==='manager')await renderLimitedReports();else await renderReports();}else if(page==='super-admin')await renderSuperAdmin();else if(page==='cashiers'||page==='managers')await renderStaffManagement(page);else if(modules[page])await renderGeneric(page);else $('moduleMount').innerHTML='<div class="panel">This page is not configured.</div>';applyExtraLanguage(document);applyPurchasePurposeLanguage(document);applyLanguage();}
   function startLiveUpdates(){
     if(!db||!businessId)return;
     if(liveChannel){db.removeChannel(liveChannel);liveChannel=null;}
