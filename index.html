@@ -1264,31 +1264,104 @@ window.WIZO_CONFIG = {
     }
   }
 
+
   async function renderSalesHistory(){
     const {data,error}=await db.from('sales').select('id,invoice_number,total,currency,status,created_at').eq('business_id',businessId).order('created_at',{ascending:false}).limit(250);
     const rows=data||[],canVoid=['owner','manager'].includes(memberRole);
-    $('moduleMount').innerHTML=`<div class="section-toolbar"><div><h2>Sales History</h2><p class="muted">Review completed invoices and reprint professional customer receipts.</p></div><span class="status-pill">${rows.length} invoices</span></div>
-      <div class="panel table-panel"><div class="table-tools"><input id="salesHistorySearch" placeholder="Search invoice number or status…"><span class="muted">Latest sales first · 250 records</span></div>
-      <div class="table-wrap"><table><thead><tr><th>Invoice</th><th>Total</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead><tbody id="salesHistoryRows">
-      ${rows.map((x,i)=>`<tr><td><b>${esc(x.invoice_number||'—')}</b></td><td>${money(x.total)}</td><td><span class="status-pill">${esc(x.status||'—')}</span></td><td>${new Date(x.created_at).toLocaleString()}</td><td><div class="row-actions"><button class="text-button" data-sale-view="${i}">View Receipt</button><button class="text-button" data-sale-print="${i}">Print Receipt</button>${canVoid&&String(x.status||'').toLowerCase()==='completed'?`<button class="text-button danger" data-sale-void="${i}">Void invoice</button>`:''}</div></td></tr>`).join('')||'<tr><td colspan="5" class="empty-state">No sales recorded yet.</td></tr>'}
-      </tbody></table></div></div>`;
-    $('salesHistorySearch')?.addEventListener('input',e=>[...$('salesHistoryRows').rows].forEach(tr=>tr.hidden=!tr.textContent.toLowerCase().includes(e.target.value.toLowerCase())));
-    $('moduleMount').querySelectorAll('[data-sale-view]').forEach(b=>b.onclick=()=>openHistoricalSaleReceipt(rows[Number(b.dataset.saleView)],false));
-    $('moduleMount').querySelectorAll('[data-sale-print]').forEach(b=>b.onclick=()=>openHistoricalSaleReceipt(rows[Number(b.dataset.salePrint)],true));
-    $('moduleMount').querySelectorAll('[data-sale-void]').forEach(b=>b.onclick=async()=>{
-      if(!['owner','manager'].includes(memberRole))return showModal('Access denied','Only Owner or Manager can void a sale.');
-      const sale=rows[Number(b.dataset.saleVoid)];if(!sale||String(sale.status||'').toLowerCase()!=='completed')return showModal('Cannot void invoice','Only completed invoices can be voided.');
-      const reason=prompt('Enter the reason for voiding invoice '+(sale.invoice_number||'')+':');if(reason===null)return;if(!reason.trim())return showModal('Reason required','Enter a reason before voiding this invoice.');
-      if(!confirm('Void invoice '+(sale.invoice_number||'')+'? The server must reverse stock and financial effects.'))return;
-      b.disabled=true;
-      const {error:rpcError}=await db.rpc('wizo_void_sale',{p_sale_id:sale.id,p_reason:reason.trim()});
-      b.disabled=false;
-      if(rpcError)return showModal('Void failed',rpcError.message+'\\n\\nCheck that the secure wizo_void_sale database function is installed and grants access only to Owner and Manager.');
-      $toast('Invoice voided successfully');await renderSalesHistory();await loadDashboard();
+    const localISO=(date)=>{const d=new Date(date);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
+    const now=new Date(),todayISO=localISO(now),initialDate=rows.length?localISO(rows[0].created_at):todayISO;
+    const monthStart=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-01`;
+    const state={period:'daily',from:initialDate,to:initialDate,search:''};
+    const dateRange=()=>{
+      if(state.period==='daily'){state.from=state.to||todayISO;state.to=state.from;}
+      else if(state.period==='weekly'){const d=new Date(now);d.setDate(now.getDate()-((now.getDay()+6)%7));state.from=localISO(d);state.to=todayISO;}
+      else if(state.period==='monthly'){state.from=monthStart;state.to=todayISO;}
+    };
+    dateRange();
+    const inRange=(sale)=>{
+      const day=localISO(sale.created_at);
+      return day>=state.from&&day<=state.to&&(`${sale.invoice_number||''} ${sale.status||''} ${sale.total||''}`).toLowerCase().includes(state.search);
+    };
+    const filtered=()=>rows.filter(inRange);
+    const totalOf=list=>list.reduce((sum,x)=>sum+Number(x.total||0),0);
+    $('moduleMount').innerHTML=`<div class="section-toolbar"><div><h2>Sales History</h2><p class="muted">Review invoices, filter sales by date, and print a complete sales summary.</p></div><span class="status-pill">${rows.length} loaded invoices</span></div>
+      <div class="panel sales-history-panel">
+        <div class="sales-history-summary">
+          <div class="sales-history-metric"><small>FILTERED INVOICES</small><strong id="salesFilteredCount">0</strong></div>
+          <div class="sales-history-metric"><small>TOTAL SALES</small><strong id="salesFilteredTotal">${money(0)}</strong></div>
+          <div class="sales-history-metric"><small>COMPLETED</small><strong id="salesCompletedCount">0</strong></div>
+          <div class="sales-history-metric"><small>VOIDED</small><strong id="salesVoidedCount">0</strong></div>
+        </div>
+        <div class="sales-history-controls">
+          <label class="sales-search">Search invoice or status<input id="salesHistorySearch" placeholder="Search invoice number or status…"></label>
+          <label>Period<select id="salesPeriod"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="custom">Custom date range</option></select></label>
+          <label>From date<input id="salesFromDate" type="date" value="${state.from}"></label>
+          <label>To date<input id="salesToDate" type="date" value="${state.to}"></label>
+          <button id="printAllSales" class="btn btn-primary sales-print-all" type="button">▣ Print All</button>
+        </div>
+        <div class="sales-history-period-note" id="salesPeriodNote"></div>
+        <div class="table-wrap"><table><thead><tr><th>#</th><th>Invoice</th><th>Total</th><th>Status</th><th>Date & Time</th><th>Actions</th></tr></thead><tbody id="salesHistoryRows"></tbody></table></div>
+        <div class="sales-history-footer"><span id="salesHistoryShowing" class="muted"></span><strong id="salesHistoryGrandTotal"></strong></div>
+      </div>`;
+    const $id=id=>$(id);
+    const renderRows=()=>{
+      const list=filtered(),completed=list.filter(x=>String(x.status||'').toLowerCase()==='completed'),voided=list.filter(x=>String(x.status||'').toLowerCase()==='voided');
+      $id('salesFilteredCount').textContent=list.length;
+      $id('salesFilteredTotal').textContent=money(totalOf(list));
+      $id('salesCompletedCount').textContent=completed.length;
+      $id('salesVoidedCount').textContent=voided.length;
+      $id('salesHistoryShowing').textContent=`Showing ${list.length} of ${rows.length} loaded records`;
+      $id('salesHistoryGrandTotal').textContent=`Total Sales (${state.from} to ${state.to}): ${money(totalOf(list))}`;
+      $id('salesPeriodNote').textContent=`Showing sales from ${state.from} through ${state.to}. Up to 250 latest invoices are loaded.`;
+      $id('salesHistoryRows').innerHTML=list.map(x=>{
+        const index=rows.indexOf(x);
+        return `<tr><td>${list.indexOf(x)+1}</td><td><b>${esc(x.invoice_number||'—')}</b></td><td><strong>${money(x.total)}</strong></td><td><span class="status-pill">${esc(x.status||'—')}</span></td><td>${new Date(x.created_at).toLocaleString()}</td><td><div class="row-actions"><button class="text-button" data-sale-view="${index}">View</button><button class="text-button" data-sale-print="${index}">Print</button>${canVoid&&String(x.status||'').toLowerCase()==='completed'?`<button class="text-button danger" data-sale-void="${index}">Void</button>`:''}</div></td></tr>`;
+      }).join('')||'<tr><td colspan="6" class="empty-state">No sales found for this date range.</td></tr>';
+      $id('salesHistoryRows').querySelectorAll('[data-sale-view]').forEach(b=>b.onclick=()=>openHistoricalSaleReceipt(rows[Number(b.dataset.saleView)],false));
+      $id('salesHistoryRows').querySelectorAll('[data-sale-print]').forEach(b=>b.onclick=()=>openHistoricalSaleReceipt(rows[Number(b.dataset.salePrint)],true));
+      $id('salesHistoryRows').querySelectorAll('[data-sale-void]').forEach(b=>b.onclick=async()=>{
+        if(!['owner','manager'].includes(memberRole))return showModal('Access denied','Only Owner or Manager can void a sale.');
+        const sale=rows[Number(b.dataset.saleVoid)];if(!sale||String(sale.status||'').toLowerCase()!=='completed')return showModal('Cannot void invoice','Only completed invoices can be voided.');
+        const reason=prompt('Enter the reason for voiding invoice '+(sale.invoice_number||'')+':');if(reason===null)return;if(!reason.trim())return showModal('Reason required','Enter a reason before voiding this invoice.');
+        if(!confirm('Void invoice '+(sale.invoice_number||'')+'? The server must reverse stock and financial effects.'))return;
+        b.disabled=true;
+        const {error:rpcError}=await db.rpc('wizo_void_sale',{p_sale_id:sale.id,p_reason:reason.trim()});
+        b.disabled=false;
+        if(rpcError)return showModal('Void failed',rpcError.message+'\\n\\nCheck that the secure wizo_void_sale database function is installed and grants access only to Owner and Manager.');
+        $toast('Invoice voided successfully');await renderSalesHistory();await loadDashboard();
+      });
+    };
+    $id('salesPeriod').value=state.period;
+    $id('salesPeriod').addEventListener('change',e=>{
+      state.period=e.target.value;
+      if(state.period!=='custom')dateRange();
+      $id('salesFromDate').value=state.from;$id('salesToDate').value=state.to;renderRows();
     });
+    $id('salesFromDate').addEventListener('change',e=>{state.period='custom';$id('salesPeriod').value='custom';state.from=e.target.value||todayISO;if(state.to<state.from){state.to=state.from;$id('salesToDate').value=state.to;}renderRows();});
+    $id('salesToDate').addEventListener('change',e=>{state.period='custom';$id('salesPeriod').value='custom';state.to=e.target.value||state.from;if(state.to<state.from){state.from=state.to;$id('salesFromDate').value=state.from;}renderRows();});
+    $id('salesHistorySearch').addEventListener('input',e=>{state.search=e.target.value.trim().toLowerCase();renderRows();});
+    $id('printAllSales').addEventListener('click',()=>{
+      const list=filtered();
+      if(!list.length)return showModal('Nothing to print','There are no invoices in the selected date range.');
+      const currency=list[0]?.currency||currencyCode||'';
+      const completedCount=list.filter(x=>String(x.status||'').toLowerCase()==='completed').length;
+      const voidedCount=list.filter(x=>String(x.status||'').toLowerCase()==='voided').length;
+      const printRows=list.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.invoice_number||'—')}</td><td>${esc(x.status||'—')}</td><td>${new Date(x.created_at).toLocaleString()}</td><td class="amount">${esc(x.currency||currency)} ${Number(x.total||0).toFixed(2)}</td></tr>`).join('');
+      const w=window.open('','_blank','width=1000,height=750');
+      if(!w)return showModal('Print blocked','Allow pop-ups for WIZO POS, then press Print All again.');
+      w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Sales History Report</title><style>
+        body{font-family:Arial,sans-serif;color:#20323d;padding:28px}header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #11998e;padding-bottom:16px;margin-bottom:20px}h1{font-size:24px;margin:0 0 6px}p{color:#687981;margin:4px 0}.summary{display:flex;gap:12px;margin:18px 0}.box{border:1px solid #dce6e8;border-radius:8px;padding:12px 16px;min-width:150px}.box small{display:block;color:#71828a;font-weight:bold;font-size:10px;margin-bottom:7px}.box strong{font-size:19px}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border-bottom:1px solid #e5ebed;padding:10px 9px;text-align:left;font-size:11px}th{background:#f0f5f6;text-transform:uppercase;color:#52656e}.amount{text-align:right;font-weight:bold}.total{margin-top:16px;text-align:right;font-size:18px;font-weight:bold}.foot{margin-top:28px;text-align:center;color:#89979d;font-size:10px}@media print{body{padding:0}.no-print{display:none}}
+      </style></head><body><header><div><h1>${esc(businessName||'WIZO POS')}</h1><p>Sales History Report</p><p>Period: ${esc(state.from)} to ${esc(state.to)}</p></div><div><b>Printed:</b> ${new Date().toLocaleString()}</div></header>
+      <div class="summary"><div class="box"><small>TOTAL INVOICES</small><strong>${list.length}</strong></div><div class="box"><small>COMPLETED</small><strong>${completedCount}</strong></div><div class="box"><small>VOIDED</small><strong>${voidedCount}</strong></div></div>
+      <table><thead><tr><th>#</th><th>Invoice Number</th><th>Status</th><th>Date & Time</th><th style="text-align:right">Total</th></tr></thead><tbody>${printRows}</tbody></table>
+      <div class="total">Total Sales: ${esc(currency)} ${totalOf(list).toFixed(2)}</div><div class="foot">Generated by WIZO POS</div><script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>`);
+      w.document.close();
+    });
+    renderRows();
     if(error)showModal('Sales history error',error.message);
   }
-  async function renderPurchase(){
+
+    async function renderPurchase(){
     const products=await productOptions();
     const {data:purchaseUnits,error:unitLoadError}=await db.from('product_units').select('id,product_id,unit_name,conversion_factor,purchase_price').eq('business_id',businessId);
     const {data:purchaseBarcodes,error:barcodeLoadError}=await db.from('product_barcodes').select('barcode,product_id,unit_id').eq('business_id',businessId);
@@ -1424,7 +1497,23 @@ window.WIZO_CONFIG = {
         window.__wizoReportRows=exportRows;
       }catch(err){out.innerHTML=`<div class="panel error-panel">${escHtml(err.message||err)}<p class="muted">This report needs the relevant table and date fields to be available in Supabase. No figures have been fabricated.</p></div>`;exportRows=[];}
     }
-    $('applyReportFilter').onclick=build;$('reportType').onchange=()=>{ $('moduleMount').querySelectorAll('.report-type-card').forEach(b=>b.classList.toggle('selected',b.dataset.reportType===$('reportType').value)); build(); };$('moduleMount').querySelectorAll('.report-type-card').forEach(b=>b.onclick=()=>{ $('reportType').value=b.dataset.reportType; $('moduleMount').querySelectorAll('.report-type-card').forEach(x=>x.classList.toggle('selected',x===b)); build(); });$('reportPrint').onclick=()=>{const paper=$('reportPaper');if(!paper)return showModal('Report not ready','Generate the report before printing.');const w=window.open('','_blank');if(!w)return showModal('Print blocked','Allow pop-ups to print or save as PDF.');w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>WIZO POS Report</title><style>@page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{font:11px Arial,sans-serif;color:#243943;margin:0}.report-brand-head{display:flex;gap:16px;align-items:center;border-bottom:3px solid #11998e;padding:0 0 14px;margin-bottom:18px}.report-brand-logo{width:68px;height:68px;border-radius:10px;background:#e8f5f2;display:grid;place-items:center;overflow:hidden;font-size:30px;color:#087f78}.report-brand-logo img{width:100%;height:100%;object-fit:contain}.report-brand-info{flex:1;line-height:1.6}.report-brand-info h2{font-size:19px;margin:0 0 4px}.report-brand-meta{text-align:right;display:grid;gap:5px}.report-brand-meta strong{font-size:17px}.report-brand-meta span{color:#11998e;font-weight:bold;letter-spacing:2px}.report-summary-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:15px 0}.metric-card{border:1px solid #dce7e8;border-radius:8px;padding:10px}.metric-label{font-size:9px;color:#71848a;text-transform:uppercase}.metric-value{font-size:16px;font-weight:bold;margin-top:7px;overflow-wrap:anywhere}.report-section-title{display:flex;justify-content:space-between;align-items:center;margin:20px 0 8px}.report-section-title h3{margin:0;font-size:14px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #dce5e7;padding:7px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#edf5f4;text-transform:capitalize}.report-signatures{display:flex;justify-content:space-between;margin:35px 0 20px;padding-top:12px;border-top:1px solid #ddd}.report-paper-footer{text-align:center;color:#71848a;border-top:1px solid #ddd;padding-top:10px}@media print{tr{break-inside:avoid}}</style></head><body>${paper.innerHTML}<script>window.onload=()=>setTimeout(()=>{window.focus();window.print()},250)<\/script></body></html>`);w.document.close();};
+    $('applyReportFilter').onclick=build;$('reportType').onchange=()=>{ $('moduleMount').querySelectorAll('.report-type-card').forEach(b=>b.classList.toggle('selected',b.dataset.reportType===$('reportType').value)); build(); };$('moduleMount').querySelectorAll('.report-type-card').forEach(b=>b.onclick=()=>{ $('reportType').value=b.dataset.reportType; $('moduleMount').querySelectorAll('.report-type-card').forEach(x=>x.classList.toggle('selected',x===b)); build(); });$('reportPrint').onclick=()=>{const paper=$('reportPaper');if(!paper)return showModal('Report not ready','Generate the report before printing.');const w=window.open('','_blank');if(!w)return showModal('Print blocked','Allow pop-ups to print or save as PDF.');w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>WIZO POS Report</title><style>@page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{font:11px Arial,sans-serif;color:#243943;margin:0}.report-brand-head{display:flex;gap:16px;align-items:center;border-bottom:3px solid #11998e;padding:0 0 14px;margin-bottom:18px}.report-brand-logo{width:68px;height:68px;border-radius:10px;background:#e8f5f2;display:grid;place-items:center;overflow:hidden;font-size:30px;color:#087f78}.report-brand-logo img{width:100%;height:100%;object-fit:contain}.report-brand-info{flex:1;line-height:1.6}.report-brand-info h2{font-size:19px;margin:0 0 4px}.report-brand-meta{text-align:right;display:grid;gap:5px}.report-brand-meta strong{font-size:17px}.report-brand-meta span{color:#11998e;font-weight:bold;letter-spacing:2px}.report-summary-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:15px 0}.metric-card{border:1px solid #dce7e8;border-radius:8px;padding:10px}.metric-label{font-size:9px;color:#71848a;text-transform:uppercase}.metric-value{font-size:16px;font-weight:bold;margin-top:7px;overflow-wrap:anywhere}.report-section-title{display:flex;justify-content:space-between;align-items:center;margin:20px 0 8px}.report-section-title h3{margin:0;font-size:14px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #dce5e7;padding:7px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#edf5f4;text-transform:capitalize}.report-signatures{display:flex;justify-content:space-between;margin:35px 0 20px;padding-top:12px;border-top:1px solid #ddd}.report-paper-footer{text-align:center;color:#71848a;border-top:1px solid #ddd;padding-top:10px}@media print{tr{break-inside:avoid}}
+    /* Sales History: date filters, totals and print-all report */
+    .sales-history-panel{padding:0;overflow:hidden}
+    .sales-history-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:18px 18px 4px}
+    .sales-history-metric{border:1px solid #e3ecee;background:#fbfdfd;border-radius:11px;padding:14px;min-width:0}
+    .sales-history-metric small{display:block;color:#819198;font-size:9px;font-weight:800;letter-spacing:.8px}
+    .sales-history-metric strong{display:block;color:#183b4a;font-size:21px;margin-top:8px;overflow-wrap:anywhere}
+    .sales-history-controls{display:grid;grid-template-columns:minmax(190px,1.5fr) repeat(3,minmax(125px,.8fr)) auto;align-items:end;gap:11px;padding:16px 18px}
+    .sales-history-controls label{display:grid;gap:7px;min-width:0}
+    .sales-history-controls input,.sales-history-controls select{min-width:0}
+    .sales-print-all{min-height:44px;white-space:nowrap}
+    .sales-history-period-note{padding:0 18px 13px;color:#829198;font-size:11px}
+    .sales-history-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:15px 18px;border-top:1px solid var(--line);background:#fbfdfd}
+    .sales-history-footer strong{color:#087f78;font-size:14px}
+    @media(max-width:1050px){.sales-history-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.sales-search{grid-column:1/-1}.sales-print-all{width:100%}}
+    @media(max-width:600px){.sales-history-summary{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px 12px 2px;gap:8px}.sales-history-metric{padding:11px}.sales-history-metric strong{font-size:18px}.sales-history-controls{grid-template-columns:1fr;padding:13px 12px}.sales-search{grid-column:auto}.sales-history-period-note{padding:0 12px 12px}.sales-history-footer{padding:13px 12px;align-items:flex-start;flex-direction:column}}
+</style></head><body>${paper.innerHTML}<script>window.onload=()=>setTimeout(()=>{window.focus();window.print()},250)<\/script></body></html>`);w.document.close();};
     $('reportExcel').onclick=()=>exportReportCSV(exportRows.length?exportRows:[['Generate report first']]);await build();
   }
   async function renderSuperAdmin(){
