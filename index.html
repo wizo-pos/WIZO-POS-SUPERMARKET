@@ -385,7 +385,264 @@
       .pos-secure-note{margin-top:5px !important}
     }
 
-  </style>
+  
+    /* Prevent whole-page vertical scrolling on desktop POS.
+       Only the product catalogue and order-items list may scroll. */
+    @media (min-width:761px){
+      html:has(.pos-workspace),
+      body:has(.pos-workspace){
+        height:100dvh !important;
+        min-height:0 !important;
+        overflow:hidden !important;
+      }
+      body:has(.pos-workspace) .app-shell{
+        height:100dvh !important;
+        min-height:0 !important;
+        overflow:hidden !important;
+      }
+      body:has(.pos-workspace) .sidebar{
+        height:100dvh !important;
+        min-height:0 !important;
+        overflow-y:auto !important;
+      }
+      body:has(.pos-workspace) .main-area{
+        height:100dvh !important;
+        min-height:0 !important;
+        display:flex !important;
+        flex-direction:column !important;
+        overflow:hidden !important;
+      }
+      body:has(.pos-workspace) .topbar{
+        flex:0 0 92px !important;
+        position:relative !important;
+        top:auto !important;
+      }
+      body:has(.pos-workspace) .content{
+        flex:1 1 auto !important;
+        height:calc(100dvh - 92px) !important;
+        min-height:0 !important;
+        overflow:hidden !important;
+        padding:14px 22px 16px !important;
+        max-width:none !important;
+        width:100% !important;
+      }
+      body:has(.pos-workspace) .pos-workspace{
+        height:100% !important;
+        min-height:0 !important;
+        max-height:100% !important;
+        overflow:hidden !important;
+        display:flex !important;
+        flex-direction:column !important;
+      }
+      body:has(.pos-workspace) .pos-heading{
+        flex:0 0 auto !important;
+        margin-bottom:10px !important;
+      }
+      body:has(.pos-workspace) .pos-layout-pro{
+        flex:1 1 0 !important;
+        height:auto !important;
+        min-height:0 !important;
+        overflow:hidden !important;
+      }
+      body:has(.pos-workspace) .pos-catalog,
+      body:has(.pos-workspace) .pos-checkout{
+        min-height:0 !important;
+        height:100% !important;
+        max-height:100% !important;
+      }
+      body:has(.pos-workspace) #posProducts.pos-products-pro,
+      body:has(.pos-workspace) .pos-cart-rows{
+        min-height:0 !important;
+        overscroll-behavior:contain !important;
+        scrollbar-gutter:stable;
+      }
+    }
+    @media (max-height:760px) and (min-width:761px){
+      body:has(.pos-workspace) .topbar{flex-basis:76px !important;height:76px !important}
+      body:has(.pos-workspace) .content{
+        height:calc(100dvh - 76px) !important;
+        padding-top:9px !important;
+        padding-bottom:9px !important;
+      }
+      body:has(.pos-workspace) .pos-heading{margin-bottom:6px !important}
+      body:has(.pos-workspace) .pos-heading h2{font-size:20px !important}
+      body:has(.pos-workspace) .pos-heading p{margin:2px 0 !important}
+      body:has(.pos-workspace) .pos-checkout{padding:10px !important}
+      body:has(.pos-workspace) .pos-summary{margin-top:6px !important;padding:7px !important}
+      body:has(.pos-workspace) .pos-complete-btn{min-height:38px !important;padding:8px !important}
+    }
+
+
+    /* Short-height POS screens: preserve fixed page and fit checkout controls. */
+    @media (min-width:761px) and (max-height:900px){
+      body:has(.pos-workspace) .content{
+        padding:8px 14px !important;
+      }
+      body:has(.pos-workspace) .pos-heading{
+        margin:0 0 5px !important;
+        padding:0 !important;
+      }
+      body:has(.pos-workspace) .pos-heading h2{
+        font-size:19px !important;
+        line-height:1.15 !important;
+        margin:0 !important;
+      }
+      body:has(.pos-workspace) .pos-heading p{
+        font-size:10px !important;
+        margin:2px 0 !important;
+      }
+      body:has(.pos-workspace) .pos-layout-pro{
+        gap:10px !important;
+      }
+      body:has(.pos-workspace) .pos-search-panel{
+        padding:8px 12px !important;
+        border-radius:11px !important;
+      }
+      body:has(.pos-workspace) .pos-search-panel label,
+      body:has(.pos-workspace) .pos-search-hint{
+        font-size:9px !important;
+        margin:2px 0 !important;
+      }
+      body:has(.pos-workspace) .pos-barcode-control input{
+        min-height:32px !important;
+        height:32px !important;
+      }
+      body:has(.pos-workspace) .pos-barcode-control .barcode-scan-btn{
+        min-height:32px !important;
+        height:32px !important;
+      }
+      body:has(.pos-workspace) .pos-catalog-head{
+        margin-top:7px !important;
+      }
+      body:has(.pos-workspace) .pos-catalog-head h3{
+        font-size:14px !important;
+      }
+      body:has(.pos-workspace) .pos-catalog-head p{
+        font-size:9px !important;
+      }
+      body:has(.pos-workspace) .pos-products-pro{
+        gap:7px !important;
+      }
+      body:has(.pos-workspace) .pos-product-art{
+        height:65px !important;
+      }
+      body:has(.pos-workspace) .pos-product-art>span{
+        font-size:34px !important;
+      }
+      body:has(.pos-workspace) .pos-product-info{
+        padding:7px 8px 3px !important;
+      }
+      body:has(.pos-workspace) .pos-unit-list{
+        padding:4px 7px 7px !important;
+        gap:4px !important;
+      }
+      body:has(.pos-workspace) .pos-unit-btn{
+        min-height:28px !important;
+        padding:4px 6px !important;
+        font-size:9px !important;
+      }
+      body:has(.pos-workspace) .pos-checkout{
+        padding:9px !important;
+        gap:0 !important;
+      }
+      body:has(.pos-workspace) .pos-checkout-title{
+        min-height:34px !important;
+        gap:6px !important;
+      }
+      body:has(.pos-workspace) .pos-checkout-title h3{
+        font-size:14px !important;
+        margin:0 !important;
+      }
+      body:has(.pos-workspace) .pos-checkout-title p{
+        font-size:9px !important;
+        margin:1px 0 !important;
+      }
+      body:has(.pos-workspace) .pos-cart-icon{
+        width:30px !important;
+        height:30px !important;
+      }
+      body:has(.pos-workspace) .pos-cart-label{
+        font-size:8px !important;
+        margin:4px 0 2px !important;
+      }
+      body:has(.pos-workspace) .pos-cart-rows{
+        flex:1 1 0 !important;
+        min-height:28px !important;
+        max-height:none !important;
+        margin:2px 0 5px !important;
+        padding:0 3px !important;
+      }
+      body:has(.pos-workspace) .pos-cart-row{
+        padding:4px 0 !important;
+        gap:4px !important;
+      }
+      body:has(.pos-workspace) .pos-cart-item b{
+        font-size:10px !important;
+      }
+      body:has(.pos-workspace) .pos-cart-item small{
+        font-size:8px !important;
+      }
+      body:has(.pos-workspace) .pos-quantity-control{
+        gap:2px !important;
+        padding:1px !important;
+      }
+      body:has(.pos-workspace) .pos-quantity-control button{
+        width:19px !important;
+        height:19px !important;
+      }
+      body:has(.pos-workspace) .pos-discount-wrap{
+        padding:4px 0 !important;
+      }
+      body:has(.pos-workspace) .pos-discount-wrap label{
+        display:flex !important;
+        align-items:center !important;
+        justify-content:space-between !important;
+        gap:7px !important;
+        font-size:9px !important;
+      }
+      body:has(.pos-workspace) .pos-discount-wrap input{
+        width:58% !important;
+        min-height:27px !important;
+        height:27px !important;
+        padding:3px 7px !important;
+      }
+      body:has(.pos-workspace) .pos-summary{
+        margin:4px 0 !important;
+        padding:6px 8px !important;
+        gap:3px !important;
+      }
+      body:has(.pos-workspace) .pos-summary>div{
+        font-size:9px !important;
+      }
+      body:has(.pos-workspace) .pos-grand-total strong{
+        font-size:17px !important;
+      }
+      body:has(.pos-workspace) .pos-payment-label{
+        font-size:8px !important;
+        margin:4px 0 3px !important;
+      }
+      body:has(.pos-workspace) .pos-payment-choice select{
+        min-height:30px !important;
+        height:30px !important;
+        padding:3px 7px !important;
+        font-size:10px !important;
+      }
+      body:has(.pos-workspace) .pos-payment-note,
+      body:has(.pos-workspace) .pos-secure-note{
+        display:none !important;
+      }
+      body:has(.pos-workspace) .pos-complete-btn{
+        display:block !important;
+        flex:0 0 auto !important;
+        min-height:36px !important;
+        height:36px !important;
+        margin:5px 0 0 !important;
+        padding:5px 8px !important;
+        font-size:11px !important;
+      }
+    }
+
+</style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 </head>
