@@ -1333,6 +1333,124 @@ window.WIZO_CONFIG = {
 
   Object.keys(APP_UI_EXTRA).forEach(lang=>Object.assign(EXTRA_UI[lang]||(EXTRA_UI[lang]={}),APP_UI_EXTRA[lang]));
 
+  // Page-level translations for Dashboard, POS and Reports.
+  // These exact phrases are also used by dynamically rendered screens.
+  const PAGE_UI_TRANSLATIONS = {
+    om: {
+      "Here is your business summary for today.":"Kun cuunfaa daldalaa har'aa keetii dha.",
+      "Today's Sales":"Gurgurtaa Har'aa","TODAY'S SALES":"GURGURTAA HAR'AA",
+      "Completed sales today":"Gurgurtaa har'a xumurame","Purchases Today":"Bittaa Har'aa",
+      "PURCHASES TODAY":"BITTAA HAR'AA","Stock purchases recorded today":"Bittaa kuusaa har'a galmaa'e",
+      "Purchase Cost":"Gatii Bittaa","EXPENSES":"BAASII","Recorded expenses today":"Baasii har'a galmaa'e",
+      "NET PROFIT":"BU'AA QULQULLUU","Based on recorded transactions":"Galmee daldalaa irratti hundaa'a",
+      "TOTAL PRODUCTS":"WALIIGALA MEESHAA","Products in catalogue":"Meeshaalee tarree keessa jiran",
+      "STOCK QUANTITY":"BAAY'INA KUUSAA","Current inventory units":"Safartuu kuusaa amma jiru",
+      "STOCK VALUE":"GATII KUUSAA","Estimated at cost price":"Gatii bittaa irratti shallagame",
+      "INVOICES TODAY":"INVOICE HAR'AA","Completed sales invoices":"Invoice gurgurtaa xumurame",
+      "Sales Overview":"Cuunfaa Gurgurtaa","Completed sales for the last 7 days":"Gurgurtaa guyyoota 7 darban keessatti xumurame",
+      "LAST 7 DAYS":"GUYYOOTA 7 DARBE","Quick Actions":"Gochaalee Ariifachiisaa",
+      "New Sale":"Gurgurtaa Haaraa","Stock Entry":"Galmee Kuusaa","Add Product":"Meeshaa Dabali",
+      "Products in catalogue":"Meeshaalee tarree keessa jiran","Current inventory units":"Safartuu kuusaa amma jiru",
+      "POS · CHECKOUT":"POS · KAFALTI","POS (New Sale)":"POS (Gurgurtaa Haaraa)",
+      "Scan a barcode or search for a product to add it to the current sale.":"Barcode sakani ykn meeshaa barbaadiitii gurgurtaa ammaa keessatti dabali.",
+      "Search products or scan barcode":"Meeshaa barbaadi ykn barcode sakani",
+      "Enter product name or scan barcode…":"Maqaa meeshaa galchi ykn barcode sakani…",
+      "Press Enter after scanning":"Erga scan gootee booda Enter dhiibi",
+      "Products":"Meeshaalee","products available":"meeshaalee jiru","Live stock":"Kuusaa yeroo ammaa",
+      "IN STOCK":"KUUSAA KEESSA JIRA","Available:":"Kan jiru:","Current Sale":"Gurgurtaa Ammaa",
+      "Review items before payment":"Kaffaltii dura meeshaalee mirkaneessi","Clear":"Haqi",
+      "Discount amount":"Hir'ina gatii","Payment Method":"Mala Kaffaltii","Cash":"Maallaqa Callaa",
+      "Complete Sale":"Gurgurtaa Xumuri","Ready to sell":"Gurgurtaaf Qophaa'e",
+      "No products available":"Meeshaan hin jiru","Add products and stock to start selling.":"Gurgurtaa jalqabuuf meeshaalee fi kuusaa dabali.",
+      "No selling unit configured":"Safartuun gurgurtaa hin qindaa'in",
+      "Reports":"Gabaasa","Choose a report, select a date range, then print or save as PDF.":"Gabaasa filadhu, daangaa guyyaa murteessi; achiis maxxansi ykn PDF godhi.",
+      "Sales Report":"Gabaasa Gurgurtaa","Purchase Report":"Gabaasa Bittaa",
+      "Profit & Loss":"Bu'aa fi Kasaaraa","Expenses Report":"Gabaasa Baasii",
+      "Stock Report":"Gabaasa Kuusaa","Cash Register Report":"Gabaasa Saanduqa Maallaqaa",
+      "Cashier Report":"Gabaasa Gurgurtootaa","VAT Report":"Gabaasa VAT",
+      "Inventory Audit Report":"Gabaasa Sakatta'iinsa Kuusaa","Stock Adjustment Report":"Gabaasa Sirreeffama Kuusaa",
+      "Print / Save PDF":"Maxxansi / PDF Olkaa'i","Export Excel (CSV)":"Excel (CSV) Baasi",
+      "From":"Irraa","To":"Hanga","Apply Filter":"Calallii Hojiirra Oolchi",
+      "Apply filter":"Calallii hojiirra oolchi","Preparing report…":"Gabaasni qophaa'aa jira…",
+      "Loading report data…":"Odeeffannoon gabaasaa fe'amaa jira…","No records found for this period.":"Yeroo kanaaf galmeen hin argamne.",
+      "Invalid date range":"Daangaan guyyaa sirrii miti","From date must be on or before To date.":"Guyyaan jalqabaa guyyaa xumuraa dura ykn waliin ta'uu qaba.",
+      "Sales (excluding VAT)":"Gurgurtaa (VAT malee)","VAT collected (not business revenue)":"VAT walitti qabame (galii daldalaa miti)",
+      "Purchases (shown separately)":"Bittaa (adda baafamee agarsiifama)","Cost of goods sold":"Gatii meeshaalee gurguraman",
+      "Refunds":"Maallaqa deebifame","Gross profit":"Bu'aa waliigalaa","Expenses":"Baasii","Net profit":"Bu'aa qulqulluu",
+      "Sales":"Gurgurtaa","Total":"Waliigala","Date":"Guyyaa","Invoice":"Invoice","Status":"Haala",
+      "Subtotal":"Waliigala xiqqaa","Discount":"Hir'ina gatii","VAT":"VAT","Total to pay":"Waliigala kaffalamu",
+      "Barcode not found":"Barcode hin argamne","This barcode is not registered for a product in this business.":"Barcode kun meeshaa daldala kanaa keessatti hin galmoofne."
+    },
+    ar: {
+      "Here is your business summary for today.":"إليك ملخص نشاطك التجاري لهذا اليوم.",
+      "Today's Sales":"مبيعات اليوم","TODAY'S SALES":"مبيعات اليوم","Purchases Today":"مشتريات اليوم",
+      "PURCHASES TODAY":"مشتريات اليوم","Stock purchases recorded today":"مشتريات المخزون المسجلة اليوم",
+      "Recorded expenses today":"المصروفات المسجلة اليوم","Based on recorded transactions":"بناءً على المعاملات المسجلة",
+      "Products in catalogue":"المنتجات في القائمة","Current inventory units":"وحدات المخزون الحالية",
+      "Estimated at cost price":"تقدير بسعر التكلفة","Completed sales invoices":"فواتير البيع المكتملة",
+      "Sales Overview":"نظرة عامة على المبيعات","Quick Actions":"إجراءات سريعة",
+      "New Sale":"بيع جديد","Stock Entry":"إدخال المخزون","Add Product":"إضافة منتج",
+      "POS (New Sale)":"نقطة البيع (بيع جديد)","Scan a barcode or search for a product to add it to the current sale.":"امسح الباركود أو ابحث عن منتج لإضافته إلى عملية البيع الحالية.",
+      "Search products or scan barcode":"ابحث عن المنتجات أو امسح الباركود",
+      "Enter product name or scan barcode…":"أدخل اسم المنتج أو امسح الباركود…",
+      "Press Enter after scanning":"اضغط Enter بعد المسح","Products":"المنتجات","Current Sale":"البيع الحالي",
+      "Review items before payment":"راجع العناصر قبل الدفع","Discount amount":"مبلغ الخصم",
+      "Payment Method":"طريقة الدفع","Cash":"نقداً","Complete Sale":"إتمام البيع",
+      "Ready to sell":"جاهز للبيع","No products available":"لا توجد منتجات متاحة",
+      "Add products and stock to start selling.":"أضف المنتجات والمخزون لبدء البيع.",
+      "Reports":"التقارير","Choose a report, select a date range, then print or save as PDF.":"اختر تقريراً وحدد نطاق التاريخ، ثم اطبعه أو احفظه بصيغة PDF.",
+      "Sales Report":"تقرير المبيعات","Purchase Report":"تقرير المشتريات","Profit & Loss":"الأرباح والخسائر",
+      "Expenses Report":"تقرير المصروفات","Stock Report":"تقرير المخزون","Cash Register Report":"تقرير درج النقد",
+      "Cashier Report":"تقرير أمين الصندوق","VAT Report":"تقرير ضريبة القيمة المضافة",
+      "Inventory Audit Report":"تقرير تدقيق المخزون","Stock Adjustment Report":"تقرير تسوية المخزون",
+      "Print / Save PDF":"طباعة / حفظ PDF","Export Excel (CSV)":"تصدير Excel (CSV)",
+      "From":"من","To":"إلى","Apply Filter":"تطبيق التصفية","Apply filter":"تطبيق التصفية",
+      "Preparing report…":"جارٍ إعداد التقرير…","Loading report data…":"جارٍ تحميل بيانات التقرير…",
+      "No records found for this period.":"لا توجد سجلات لهذه الفترة.",
+      "Invalid date range":"نطاق تاريخ غير صالح","From date must be on or before To date.":"يجب أن يكون تاريخ البداية قبل تاريخ النهاية أو مطابقاً له.",
+      "Sales (excluding VAT)":"المبيعات (بدون ضريبة القيمة المضافة)",
+      "VAT collected (not business revenue)":"ضريبة القيمة المضافة المحصلة (ليست إيراداً للنشاط)",
+      "Purchases (shown separately)":"المشتريات (معروضة بشكل منفصل)","Cost of goods sold":"تكلفة البضائع المباعة",
+      "Refunds":"المبالغ المستردة","Gross profit":"إجمالي الربح","Expenses":"المصروفات","Net profit":"صافي الربح",
+      "Subtotal":"المجموع الفرعي","Discount":"الخصم","Total to pay":"الإجمالي المستحق"
+    },
+    am: {
+      "Here is your business summary for today.":"የዛሬ የንግድዎ ማጠቃለያ ይህ ነው።",
+      "Today's Sales":"የዛሬ ሽያጭ","TODAY'S SALES":"የዛሬ ሽያጭ","Purchases Today":"የዛሬ ግዢዎች",
+      "PURCHASES TODAY":"የዛሬ ግዢዎች","Stock purchases recorded today":"ዛሬ የተመዘገቡ የክምችት ግዢዎች",
+      "Recorded expenses today":"ዛሬ የተመዘገቡ ወጪዎች","Based on recorded transactions":"በተመዘገቡ ግብይቶች ላይ የተመሠረተ",
+      "Products in catalogue":"በዝርዝር ውስጥ ያሉ ምርቶች","Current inventory units":"አሁን ያለው የክምችት መጠን",
+      "Estimated at cost price":"በግዢ ዋጋ የተገመተ","Completed sales invoices":"የተጠናቀቁ የሽያጭ ደረሰኞች",
+      "Sales Overview":"የሽያጭ አጠቃላይ እይታ","Quick Actions":"ፈጣን እርምጃዎች",
+      "New Sale":"አዲስ ሽያጭ","Stock Entry":"የክምችት ግቤት","Add Product":"ምርት ጨምር",
+      "POS (New Sale)":"POS (አዲስ ሽያጭ)","Scan a barcode or search for a product to add it to the current sale.":"ባርኮድ ይቃኙ ወይም ምርት ፈልገው አሁን ባለው ሽያጭ ውስጥ ያክሉ።",
+      "Search products or scan barcode":"ምርቶችን ይፈልጉ ወይም ባርኮድ ይቃኙ",
+      "Enter product name or scan barcode…":"የምርት ስም ያስገቡ ወይም ባርኮድ ይቃኙ…",
+      "Press Enter after scanning":"ከቃኙ በኋላ Enter ይጫኑ","Products":"ምርቶች","Current Sale":"አሁን ያለ ሽያጭ",
+      "Review items before payment":"ከመክፈልዎ በፊት እቃዎቹን ይመልከቱ",
+      "Discount amount":"የቅናሽ መጠን","Payment Method":"የክፍያ ዘዴ","Cash":"ጥሬ ገንዘብ",
+      "Complete Sale":"ሽያጩን ጨርስ","Ready to sell":"ለመሸጥ ዝግጁ",
+      "No products available":"ምንም ምርት የለም","Add products and stock to start selling.":"ሽያጭ ለመጀመር ምርቶችንና ክምችትን ያክሉ።",
+      "Reports":"ሪፖርቶች","Choose a report, select a date range, then print or save as PDF.":"ሪፖርት ይምረጡ፣ የቀን ክልል ያዘጋጁ፣ ከዚያ ያትሙ ወይም እንደ PDF ያስቀምጡ።",
+      "Sales Report":"የሽያጭ ሪፖርት","Purchase Report":"የግዢ ሪፖርት","Profit & Loss":"ትርፍ እና ኪሳራ",
+      "Expenses Report":"የወጪ ሪፖርት","Stock Report":"የክምችት ሪፖርት",
+      "Cash Register Report":"የገንዘብ መዝገብ ሪፖርት","Cashier Report":"የገንዘብ ተቀባይ ሪፖርት",
+      "VAT Report":"የVAT ሪፖርት","Inventory Audit Report":"የክምችት ኦዲት ሪፖርት",
+      "Stock Adjustment Report":"የክምችት ማስተካከያ ሪፖርት",
+      "Print / Save PDF":"አትም / PDF አስቀምጥ","Export Excel (CSV)":"Excel (CSV) ላክ",
+      "From":"ከ","To":"እስከ","Apply Filter":"ማጣሪያ ተግብር","Apply filter":"ማጣሪያ ተግብር",
+      "Preparing report…":"ሪፖርቱ እየተዘጋጀ ነው…","Loading report data…":"የሪፖርት መረጃ እየተጫነ ነው…",
+      "No records found for this period.":"ለዚህ ጊዜ ምንም መዝገብ አልተገኘም።",
+      "Invalid date range":"የቀን ክልሉ ትክክል አይደለም","From date must be on or before To date.":"የመጀመሪያው ቀን ከመጨረሻው ቀን በፊት ወይም እኩል መሆን አለበት።",
+      "Sales (excluding VAT)":"ሽያጭ (VAT ሳይጨምር)","VAT collected (not business revenue)":"የተሰበሰበ VAT (የንግድ ገቢ አይደለም)",
+      "Purchases (shown separately)":"ግዢዎች (በተለይ የታዩ)","Cost of goods sold":"የተሸጡ ዕቃዎች ወጪ",
+      "Refunds":"ተመላሽ ገንዘብ","Gross profit":"ጠቅላላ ትርፍ","Expenses":"ወጪዎች","Net profit":"የተጣራ ትርፍ",
+      "Subtotal":"ንዑስ ድምር","Discount":"ቅናሽ","Total to pay":"ጠቅላላ የሚከፈል"
+    }
+  };
+  Object.keys(PAGE_UI_TRANSLATIONS).forEach(lang=>Object.assign(EXTRA_UI[lang]||(EXTRA_UI[lang]={}),PAGE_UI_TRANSLATIONS[lang]));
+
+
   function applyExtraLanguage(root=document){
     const lang=$('languageSelect')?.value||$('authLanguage')?.value||'en';
     const dict=EXTRA_UI[lang]||EXTRA_UI.en||{};
@@ -1496,9 +1614,9 @@ window.WIZO_CONFIG = {
 
     const productFields=privileged?'id,stock_quantity,cost_price':'id,stock_quantity';
     const [salesResult,productsResult,chartResult]=await Promise.all([
-      db.from('sales').select('id,total,vat_amount,tax_amount,tax_total,vat_total,created_at,status').eq('business_id',businessId).eq('status','completed').gte('created_at',dayFrom).lte('created_at',dayTo),
+      db.from('sales').select('id,total,vat_amount,created_at,status').eq('business_id',businessId).eq('status','completed').gte('created_at',dayFrom).lte('created_at',dayTo),
       db.from('products').select(productFields).eq('business_id',businessId),
-      db.from('sales').select('total,vat_amount,tax_amount,tax_total,vat_total,created_at').eq('business_id',businessId).eq('status','completed').gte('created_at',chartFrom).lte('created_at',dayTo).order('created_at')
+      db.from('sales').select('total,vat_amount,created_at').eq('business_id',businessId).eq('status','completed').gte('created_at',chartFrom).lte('created_at',dayTo).order('created_at')
     ]);
 
     const errors=[salesResult,productsResult,chartResult].filter(x=>x.error);
@@ -1508,7 +1626,7 @@ window.WIZO_CONFIG = {
       return;
     }
     const salesRows=salesResult.data||[],products=productsResult.data||[];
-    const revenue=salesRows.reduce((sum,row)=>sum+Math.max(0,Number(row.total||0)-Number(row.vat_amount??row.tax_amount??row.tax_total??row.vat_total??0)),0);
+    const revenue=salesRows.reduce((sum,row)=>sum+Math.max(0,Number(row.total||0)-Number(row.vat_amount||0)),0);
     $('metricSales').textContent=money(revenue);
     $('metricProducts').textContent=products.length;
     $('metricInvoices').textContent=salesRows.length;
@@ -1566,7 +1684,7 @@ window.WIZO_CONFIG = {
     for(let i=0;i<7;i++){const d=new Date(sevenDaysAgo);d.setDate(d.getDate()+i);dayTotals.set(localDate(d),0);}
     for(const row of chartResult.data||[]){
       const key=localDate(new Date(row.created_at));
-      if(dayTotals.has(key))dayTotals.set(key,dayTotals.get(key)+Math.max(0,Number(row.total||0)-Number(row.vat_amount??row.tax_amount??row.tax_total??row.vat_total??0)));
+      if(dayTotals.has(key))dayTotals.set(key,dayTotals.get(key)+Math.max(0,Number(row.total||0)-Number(row.vat_amount||0)));
     }
     const chartValues=[...dayTotals.entries()];
     const maxValue=Math.max(1,...chartValues.map(x=>x[1]));
@@ -2045,7 +2163,7 @@ window.WIZO_CONFIG = {
       const total=Number(sale.total||0);
       const subtotal=Number(sale.subtotal??computedSubtotal);
       const discount=Number(sale.discount??Math.max(0,computedSubtotal-total));
-      const vatAmount=Number(sale.vat_amount??sale.tax_amount??sale.tax_total??sale.vat_total??0);
+      const vatAmount=Number(sale.vat_amount||0);
       const taxRate=Number(sale.tax_rate||0),taxName=sale.tax_name||'VAT';
       const created=sale.created_at?new Date(sale.created_at).toLocaleString():'—';
       const receiptHtml=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Receipt ${esc(sale.invoice_number||'')}</title><style>
@@ -2335,7 +2453,7 @@ window.WIZO_CONFIG = {
           if(settings.error)throw settings.error;
           const taxName=settings.data?.tax_name||'VAT',configuredRate=Number(settings.data?.tax_rate||0),taxInclusive=!!settings.data?.tax_inclusive;
           const completed=rows.filter(x=>(x.status||'completed')==='completed');
-          const vatTotal=completed.reduce((a,x)=>a+Number(x.vat_amount??x.tax_amount??x.tax_total??x.vat_total??0),0);
+          const vatTotal=completed.reduce((a,x)=>a+Number(x.vat_amount||0),0);
           const subtotalTotal=completed.reduce((a,x)=>a+Number(x.subtotal||0),0);
           const discountTotal=completed.reduce((a,x)=>a+Number(x.discount||0),0);
           const taxableSales=completed.reduce((a,x)=>a+Math.max(0,Number(x.subtotal||0)-Number(x.discount||0)),0);
@@ -2346,7 +2464,7 @@ window.WIZO_CONFIG = {
         else if(type==='profit'){
           const [sales,purchases,expenses,returns,products]=await Promise.all([fetchTable('sales','*'),fetchTable('purchases','*'),fetchTable('expenses','*','expense_date'),fetchTable('sales_returns','*'),db.from('products').select('id,stock_quantity,cost_price').eq('business_id',businessId)]);if(products.error)throw products.error;
           const ids=sales.map(x=>x.id);let items=[];if(ids.length){const z=await db.from('sale_items').select('quantity,cost_price').in('sale_id',ids);if(z.error)throw z.error;items=z.data||[];}
-          const completedSales=sales.filter(x=>(x.status||'completed')==='completed'),grossSalesIncludingVat=completedSales.reduce((a,x)=>a+Number(x.total||0),0),vatCollected=completedSales.reduce((a,x)=>a+Number(x.vat_amount??x.tax_amount??x.tax_total??x.vat_total??0),0),revenue=Math.max(0,grossSalesIncludingVat-vatCollected),cogs=items.reduce((a,x)=>a+Number(x.quantity||0)*Number(x.cost_price||0),0),expenseTotal=expenses.reduce((a,x)=>a+Number(x.amount||0),0),refund=returns.reduce((a,x)=>a+Number(x.refund_amount||0),0),gross=revenue-refund-cogs,net=gross-expenseTotal,purchaseTotal=purchases.reduce((a,x)=>a+Number(x.total||0),0);
+          const completedSales=sales.filter(x=>(x.status||'completed')==='completed'),grossSalesIncludingVat=completedSales.reduce((a,x)=>a+Number(x.total||0),0),vatCollected=completedSales.reduce((a,x)=>a+Number(x.vat_amount||0),0),revenue=Math.max(0,grossSalesIncludingVat-vatCollected),cogs=items.reduce((a,x)=>a+Number(x.quantity||0)*Number(x.cost_price||0),0),expenseTotal=expenses.reduce((a,x)=>a+Number(x.amount||0),0),refund=returns.reduce((a,x)=>a+Number(x.refund_amount||0),0),gross=revenue-refund-cogs,net=gross-expenseTotal,purchaseTotal=purchases.reduce((a,x)=>a+Number(x.total||0),0);
           summary=[['Sales (excluding VAT)',money(revenue)],['VAT collected (not business revenue)',money(vatCollected)],['Purchases (shown separately)',money(purchaseTotal)],['Cost of goods sold',money(cogs)],['Refunds',money(refund)],['Gross profit',money(gross)],['Expenses',money(expenseTotal)],['Net profit',money(net)]];rows=summary.map(([metric,value])=>({metric,value}));
         }
         exportRows=[['WIZO POS — '+title],['Business',receiptProfile.business_name||businessName],['Owner',receiptProfile.owner_name||''],['Phone',receiptProfile.phone||''],['Email',receiptProfile.email||''],['Address',receiptProfile.address||''],['VAT number',receiptProfile.vat_number||''],['Period',from+' to '+to],[],['Summary','Value'],...summary,...(rows.length?[[],Object.keys(rows[0]),...rows.map(r=>Object.values(r))]:[])];
