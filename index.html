@@ -1920,8 +1920,14 @@ window.WIZO_CONFIG = {
           <label>Package selling price<input name="new_package_sell" type="number" min="0" step="0.01" value="0"></label>
           <label><span data-product-i18n="packageBarcode">Package barcode (optional)</span><div class="barcode-field-control"><input name="new_package_barcode" id="purchaseNewPackageBarcode" inputmode="numeric" placeholder="Scan or type package barcode"><button class="barcode-scan-btn" type="button" data-scan-target="purchaseNewPackageBarcode">▥ Scan</button></div></label>
         </div>
-        <label>Quantity<input name="quantity" type="number" min="0.001" step="0.001" required></label>
-        <label>Unit cost (per selected unit)<input name="unit_cost" type="number" min="0" step="0.0001" required></label>
+        <label>Quantity<input name="quantity" id="integratedPurchaseQuantity" type="number" min="0.001" step="0.001" required></label>
+        <label><span id="integratedPurchaseCostLabel">Unit cost (per selected unit)</span><input name="unit_cost" id="integratedPurchaseUnitCost" type="number" min="0" step="0.0001" required></label>
+        <div id="integratedPurchaseCostPreview" class="unit-calc-preview hidden" aria-live="polite">
+          <b>Automatic cost calculation</b><br>
+          Base unit cost: <strong id="integratedBaseUnitCost">—</strong><br>
+          Total purchase cost: <strong id="integratedPurchaseTotalCost">—</strong><br>
+          Stock added: <strong id="integratedPurchaseStockAdded">—</strong>
+        </div>
         <label>Supplier<select name="supplier_id"><option value="">Not specified</option>${suppliers.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label>
         <label>Reference<input name="reference" placeholder="Invoice or receipt number"></label>
         <button class="btn btn-primary" type="submit">Save purchase & update stock</button></form></div>
@@ -1952,7 +1958,27 @@ window.WIZO_CONFIG = {
     function updateUnitBarcodeMode(){const add=unitOperation.value==='add_unit';$('integratedUnitNameWrap').classList.toggle('hidden',!add);$('integratedConversionWrap').classList.toggle('hidden',!add);$('integratedSellingWrap').classList.toggle('hidden',!add);$('integratedPurchaseWrap').classList.toggle('hidden',!add);$('integratedExistingUnitWrap').classList.toggle('hidden',add);$('integratedUnitName').required=add;$('integratedConversion').required=add;$('integratedSelling').required=add;$('integratedUnitBarcode').required=!add;$('integratedUnitBarcodeSave').textContent=add?'Save unit':'Save barcode';$('integratedUnitBarcodeHint').textContent=add?'Example: 1 carton = 24 bottles. Enter 24 as the conversion factor. You can also add its barcode here.':'Choose the existing unit, then scan or type its barcode.';}
     unitProduct.onchange=fillExistingUnits;unitOperation.onchange=updateUnitBarcodeMode;fillExistingUnits();updateUnitBarcodeMode();
     unitBarcodeForm.onsubmit=async e=>{e.preventDefault();if(memberRole!=='owner')return showModal('Access denied','Only the Owner can add or change product units and barcodes.');const f=new FormData(e.target),pid=f.get('product_id'),barcode=String(f.get('barcode')||'').trim();if(f.get('operation')==='add_unit'){const {error}=await db.rpc('wizo_add_product_unit',{p_business_id:businessId,p_product_id:pid,p_unit_name:String(f.get('unit_name')).trim(),p_conversion_factor:Number(f.get('factor')),p_selling_price:Number(f.get('selling_price')),p_purchase_price:Number(f.get('purchase_price')||0),p_barcode:barcode||null});if(error)return showModal('Unit save failed',error.message);$toast('New unit saved');}else{if(!barcode)return showModal('Barcode required','Scan or type a barcode first.');const {error}=await db.rpc('wizo_add_unit_barcode',{p_business_id:businessId,p_product_id:pid,p_unit_id:f.get('unit_id'),p_barcode:barcode});if(error)return showModal('Barcode save failed',error.message);$toast('Barcode saved');}await renderProductManagementExtras();};
-    const pp=$('integratedPurchaseProduct'),pu=$('integratedPurchaseUnit'),purchaseForm=$('integratedPurchaseForm');directPurchaseMode(purchaseForm,$('integratedPurchaseMode'),$('integratedExistingProductWrap'),$('integratedNewProductWrap'));function fillIntegratedPurchaseUnits(){const list=units.filter(u=>u.product_id===pp.value);pu.innerHTML=list.map(u=>`<option value="${u.id}">${esc(u.unit_name)} (×${u.conversion_factor})</option>`).join('');const chosen=list[0];if(chosen)purchaseForm.elements.unit_cost.value=chosen.purchase_price||0;}pp.onchange=fillIntegratedPurchaseUnits;fillIntegratedPurchaseUnits();pu.onchange=()=>{const u=units.find(x=>x.id===pu.value);if(u)purchaseForm.elements.unit_cost.value=u.purchase_price||0;};
+    const pp=$('integratedPurchaseProduct'),pu=$('integratedPurchaseUnit'),purchaseForm=$('integratedPurchaseForm'),purchaseMode=$('integratedPurchaseMode');
+    const purchaseCostInput=$('integratedPurchaseUnitCost'),purchaseCostLabel=$('integratedPurchaseCostLabel'),purchaseCostPreview=$('integratedPurchaseCostPreview');
+    const updateNewProductCostPreview=()=>{
+      const isNew=purchaseMode.value==='new';
+      purchaseCostPreview.classList.toggle('hidden',!isNew);
+      purchaseCostLabel.textContent=isNew?'Purchase cost per package':'Unit cost (per selected unit)';
+      if(!isNew)return;
+      const factor=Number(purchaseForm.elements.new_factor.value),packageCost=Number(purchaseCostInput.value),quantity=Number($('integratedPurchaseQuantity').value);
+      const baseCost=factor>0&&Number.isFinite(packageCost)?packageCost/factor:NaN;
+      $('integratedBaseUnitCost').textContent=Number.isFinite(baseCost)?money(baseCost):'Enter package cost and units per package';
+      $('integratedPurchaseTotalCost').textContent=Number.isFinite(packageCost)&&quantity>0?money(packageCost*quantity):'—';
+      $('integratedPurchaseStockAdded').textContent=factor>0&&quantity>0?`${(factor*quantity).toLocaleString()} ${purchaseForm.elements.new_base_unit.value}`:'—';
+    };
+    directPurchaseMode(purchaseForm,purchaseMode,$('integratedExistingProductWrap'),$('integratedNewProductWrap'));
+    function fillIntegratedPurchaseUnits(){const list=units.filter(u=>u.product_id===pp.value);pu.innerHTML=list.map(u=>`<option value="${u.id}">${esc(u.unit_name)} (×${u.conversion_factor})</option>`).join('');const chosen=list[0];if(chosen)purchaseCostInput.value=chosen.purchase_price||0;updateNewProductCostPreview();}
+    pp.onchange=fillIntegratedPurchaseUnits;fillIntegratedPurchaseUnits();
+    pu.onchange=()=>{const u=units.find(x=>x.id===pu.value);if(u)purchaseCostInput.value=u.purchase_price||0;};
+    purchaseMode.addEventListener('change',updateNewProductCostPreview);
+    ['new_factor','quantity','unit_cost'].forEach(name=>purchaseForm.elements[name]?.addEventListener('input',updateNewProductCostPreview));
+    purchaseForm.elements.new_base_unit.addEventListener('change',updateNewProductCostPreview);
+    updateNewProductCostPreview();
     purchaseForm.onsubmit=async e=>{e.preventDefault();try{const f=new FormData(e.target);let productId=f.get('product_id'),unitId=f.get('unit_id');if(f.get('product_mode')==='new'){const created=await createDirectPurchaseProduct(f);productId=created.product_id;unitId=created.unit_id;}if(!productId||!unitId)throw new Error('Select a product and purchase unit.');const {error}=await db.rpc('wizo_create_purchase_multi_unit',{p_business_id:businessId,p_items:[{product_id:productId,unit_id:unitId,quantity:Number(f.get('quantity')),unit_cost:Number(f.get('unit_cost'))}],p_supplier_id:f.get('supplier_id')||null,p_reference:f.get('reference')||null});if(error)throw error;$toast('Purchase saved; stock increased');await loadDashboard();await renderProductManagementExtras();}catch(err){showModal('Purchase failed',err.message||String(err));}};
     $('integratedPurchaseSearch').oninput=e=>[...$('integratedPurchaseRows').rows].forEach(tr=>tr.hidden=!tr.textContent.toLowerCase().includes(e.target.value.toLowerCase()));
     $('integratedPurchaseRows').querySelectorAll('[data-action-view]').forEach(b=>{const x=purchases[+b.dataset.actionView];b.onclick=()=>showRecordDetails('Purchase details',{...x,supplier:supplierNames[x.supplier_id]||'Not specified',items:itemsByPurchase[x.id]||[]})});$('integratedPurchaseRows').querySelectorAll('[data-action-print]').forEach(b=>{const x=purchases[+b.dataset.actionPrint];b.onclick=()=>printRecord('Purchase receipt',{...x,supplier:supplierNames[x.supplier_id]||'Not specified',items:itemsByPurchase[x.id]||[]})});bindPurchaseMutationActions($('integratedPurchaseRows'),purchases,itemsByPurchase,suppliers,units,renderProductManagementExtras);
