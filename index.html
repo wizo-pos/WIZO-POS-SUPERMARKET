@@ -1925,6 +1925,8 @@ window.WIZO_CONFIG = {
         <div id="integratedPurchaseCostPreview" class="unit-calc-preview hidden" aria-live="polite">
           <b>Automatic cost calculation</b><br>
           Base unit cost: <strong id="integratedBaseUnitCost">—</strong><br>
+          Package profit: <strong id="integratedPackageProfit">—</strong><br>
+          Base-unit profit: <strong id="integratedBaseUnitProfit">—</strong><br>
           Total purchase cost: <strong id="integratedPurchaseTotalCost">—</strong><br>
           Stock added: <strong id="integratedPurchaseStockAdded">—</strong>
         </div>
@@ -1966,8 +1968,11 @@ window.WIZO_CONFIG = {
       purchaseCostLabel.textContent=isNew?'Purchase cost per package':'Unit cost (per selected unit)';
       if(!isNew)return;
       const factor=Number(purchaseForm.elements.new_factor.value),packageCost=Number(purchaseCostInput.value),quantity=Number($('integratedPurchaseQuantity').value);
+      const baseSell=Number(purchaseForm.elements.new_base_sell.value),packageSell=Number(purchaseForm.elements.new_package_sell.value);
       const baseCost=factor>0&&Number.isFinite(packageCost)?packageCost/factor:NaN;
       $('integratedBaseUnitCost').textContent=Number.isFinite(baseCost)?money(baseCost):'Enter package cost and units per package';
+      $('integratedPackageProfit').textContent=Number.isFinite(packageSell-packageCost)?money(packageSell-packageCost):'—';
+      $('integratedBaseUnitProfit').textContent=Number.isFinite(baseSell-baseCost)?money(baseSell-baseCost):'—';
       $('integratedPurchaseTotalCost').textContent=Number.isFinite(packageCost)&&quantity>0?money(packageCost*quantity):'—';
       $('integratedPurchaseStockAdded').textContent=factor>0&&quantity>0?`${(factor*quantity).toLocaleString()} ${purchaseForm.elements.new_base_unit.value}`:'—';
     };
@@ -1976,7 +1981,7 @@ window.WIZO_CONFIG = {
     pp.onchange=fillIntegratedPurchaseUnits;fillIntegratedPurchaseUnits();
     pu.onchange=()=>{const u=units.find(x=>x.id===pu.value);if(u)purchaseCostInput.value=u.purchase_price||0;};
     purchaseMode.addEventListener('change',updateNewProductCostPreview);
-    ['new_factor','quantity','unit_cost'].forEach(name=>purchaseForm.elements[name]?.addEventListener('input',updateNewProductCostPreview));
+    ['new_factor','quantity','unit_cost','new_base_sell','new_package_sell'].forEach(name=>purchaseForm.elements[name]?.addEventListener('input',updateNewProductCostPreview));
     purchaseForm.elements.new_base_unit.addEventListener('change',updateNewProductCostPreview);
     updateNewProductCostPreview();
     purchaseForm.onsubmit=async e=>{e.preventDefault();try{const f=new FormData(e.target);let productId=f.get('product_id'),unitId=f.get('unit_id');if(f.get('product_mode')==='new'){const created=await createDirectPurchaseProduct(f);productId=created.product_id;unitId=created.unit_id;}if(!productId||!unitId)throw new Error('Select a product and purchase unit.');const {error}=await db.rpc('wizo_create_purchase_multi_unit',{p_business_id:businessId,p_items:[{product_id:productId,unit_id:unitId,quantity:Number(f.get('quantity')),unit_cost:Number(f.get('unit_cost'))}],p_supplier_id:f.get('supplier_id')||null,p_reference:f.get('reference')||null});if(error)throw error;$toast('Purchase saved; stock increased');await loadDashboard();await renderProductManagementExtras();}catch(err){showModal('Purchase failed',err.message||String(err));}};
