@@ -2742,8 +2742,33 @@ window.WIZO_CONFIG = {
             return {...saleWithoutCashierId,cashier_name:actorName};
           });
         }
+        // Purchase Excel uses readable supplier/staff names instead of internal UUIDs,
+        // and a compact YY-MM-DD date. This changes export presentation only; DB rows stay intact.
+        if(type==='purchases' && rows.length){
+          const [{data:supplierRows,error:supplierError},{data:employeeRows,error:employeeError}]=await Promise.all([
+            db.from('suppliers').select('id,name').eq('business_id',businessId),
+            db.from('employees').select('auth_user_id,full_name,role').eq('business_id',businessId)
+          ]);
+          if(supplierError)throw supplierError;
+          if(employeeError)throw employeeError;
+          const supplierById=Object.fromEntries((supplierRows||[]).map(x=>[x.id,x.name]));
+          const employeeByAuthId=Object.fromEntries((employeeRows||[]).filter(x=>x.auth_user_id).map(x=>[x.auth_user_id,x]));
+          const ownerName=receiptProfile?.owner_name||user?.user_metadata?.full_name||user?.email||'Owner';
+          rows=rows.map(purchase=>{
+            const createdBy=purchase.created_by;
+            const employee=createdBy?employeeByAuthId[createdBy]:null;
+            let creatorName='—';
+            if(createdBy && user?.id===createdBy && memberRole==='owner') creatorName=`Owner — ${ownerName}`;
+            else if(employee?.full_name){const roleLabel=employee.role==='manager'?'Manager':employee.role==='owner'?'Owner':'Cashier';creatorName=`${roleLabel} — ${employee.full_name}`;}
+            else if(createdBy && user?.id===createdBy) creatorName=memberRole==='owner'?`Owner — ${ownerName}`:(user?.user_metadata?.full_name||user?.email||'User');
+            const d=purchase.created_at?new Date(purchase.created_at):null;
+            const createdDate=d&&!Number.isNaN(d.getTime())?`${String(d.getFullYear()).slice(-2)}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`:'—';
+            const {supplier_id,created_by,created_at,...purchaseFields}=purchase;
+            return {...purchaseFields,supplier_name:supplier_id?(supplierById[supplier_id]||'Not specified'):'Not specified',created_by_name:creatorName,created_date:createdDate};
+          });
+        }
         // Excel details must never expose internal database identifiers.
-        // Keep every business/report field; hide only id and business_id in the exported sheet.
+        // Keep business/report information while hiding internal database IDs from the workbook.
         const excelDetailRows=rows.map(row=>{
           const clean={...row};
           delete clean.id;
