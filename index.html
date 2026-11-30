@@ -665,6 +665,63 @@
   body.dashboard-print-mode .dashboard-lower{display:block!important}
 }
 
+
+
+/* WIZO POS Dashboard: compact one-page A4 landscape print layout */
+@page { size: A4 landscape; margin: 8mm; }
+@media print {
+  html, body { width: 100% !important; min-height: 0 !important; background: #fff !important; }
+  body.dashboard-print-mode { margin: 0 !important; padding: 0 !important; color: #172b35 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body.dashboard-print-mode * { animation: none !important; transition: none !important; }
+  body.dashboard-print-mode #dashboardPage {
+    position: static !important; display: block !important; visibility: visible !important;
+    width: 100% !important; max-width: none !important; margin: 0 !important;
+    padding: 0 !important; overflow: visible !important;
+  }
+  body.dashboard-print-mode #dashboardPage > * { visibility: visible !important; }
+  body.dashboard-print-mode .dashboard-welcome {
+    display: block !important; margin: 0 0 7mm !important; padding: 0 0 3mm !important;
+    border: 0 !important; border-bottom: 1.5px solid #168f88 !important;
+    border-radius: 0 !important; background: #fff !important; color: #142b3b !important;
+  }
+  body.dashboard-print-mode .dashboard-welcome .eyebrow { color: #087f78 !important; font-size: 8pt !important; }
+  body.dashboard-print-mode .dashboard-welcome h2 { color: #142b3b !important; font-size: 19pt !important; margin: 2mm 0 !important; }
+  body.dashboard-print-mode .dashboard-welcome p { color: #52656d !important; font-size: 9pt !important; margin: 0 !important; }
+  body.dashboard-print-mode .dashboard-date-tools,
+  body.dashboard-print-mode .dashboard-quick-actions,
+  body.dashboard-print-mode .dashboard-lower > article:not(.dashboard-chart-panel),
+  body.dashboard-print-mode #refreshBtn,
+  body.dashboard-print-mode .sidebar,
+  body.dashboard-print-mode .topbar { display: none !important; }
+  body.dashboard-print-mode .metric-grid.dashboard-metrics {
+    display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 3mm !important; margin: 0 !important; width: 100% !important;
+  }
+  body.dashboard-print-mode .dashboard-metrics .metric-card {
+    display: flex !important; align-items: center !important; min-height: 19mm !important;
+    padding: 3mm !important; gap: 2.5mm !important; border: 1px solid #dce7e8 !important;
+    border-radius: 2mm !important; box-shadow: none !important; break-inside: avoid !important;
+  }
+  body.dashboard-print-mode .dashboard-metrics .metric-icon { width: 8mm !important; height: 8mm !important; font-size: 11pt !important; }
+  body.dashboard-print-mode .dashboard-metrics .metric-label { font-size: 6.5pt !important; letter-spacing: .3px !important; }
+  body.dashboard-print-mode .dashboard-metrics .metric-value { font-size: 13pt !important; margin: 1.5mm 0 .5mm !important; line-height: 1.1 !important; }
+  body.dashboard-print-mode .dashboard-metrics .metric-foot { font-size: 6pt !important; line-height: 1.2 !important; }
+  body.dashboard-print-mode .dashboard-lower { display: block !important; margin-top: 4mm !important; }
+  body.dashboard-print-mode .dashboard-chart-panel {
+    display: block !important; width: 100% !important; min-height: 0 !important;
+    padding: 3mm 4mm !important; border: 1px solid #dce7e8 !important;
+    border-radius: 2mm !important; box-shadow: none !important; break-inside: avoid !important;
+  }
+  body.dashboard-print-mode .dashboard-chart-panel h3 { font-size: 10pt !important; margin: 0 !important; }
+  body.dashboard-print-mode .dashboard-chart-panel .panel-head p { font-size: 7pt !important; margin: 1mm 0 0 !important; }
+  body.dashboard-print-mode .dashboard-chart-panel .status-pill { font-size: 6pt !important; padding: 1.5mm 2mm !important; }
+  body.dashboard-print-mode .dashboard-chart { height: 34mm !important; min-height: 0 !important; padding: 3mm 2mm 0 !important; gap: 3mm !important; }
+  body.dashboard-print-mode .dashboard-bar-track { height: 22mm !important; width: 7mm !important; }
+  body.dashboard-print-mode .dashboard-bar-value,
+  body.dashboard-print-mode .dashboard-bar-label { font-size: 6pt !important; }
+  body.dashboard-print-mode .metric-card, body.dashboard-print-mode .panel { break-inside: avoid !important; }
+}
+
 </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
