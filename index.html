@@ -2064,7 +2064,7 @@ window.WIZO_CONFIG = {
       const baseSell=Number(purchaseForm.elements.new_base_sell.value),packageSell=Number(purchaseForm.elements.new_package_sell.value);
       const baseCost=factor>0&&Number.isFinite(packageCost)?packageCost/factor:NaN;
       $('integratedBaseUnitCost').textContent=Number.isFinite(baseCost)?money(baseCost):'Enter package cost and units per package';
-      $('integratedPackageProfit').textContent=Number.isFinite(packageSell-packageCost)?money(packageSell-packageCost):'—';
+      $('integratedPackageProfit').textContent=Number.isFinite(packageSell-packageCost)&&packageSell>0?money(packageSell-packageCost):(packageSell===0?'Not sold by package':'—');
       $('integratedBaseUnitProfit').textContent=Number.isFinite(baseSell-baseCost)?money(baseSell-baseCost):'—';
       $('integratedPurchaseTotalCost').textContent=Number.isFinite(packageCost)&&quantity>0?money(packageCost*quantity):'—';
       $('integratedPurchaseStockAdded').textContent=factor>0&&quantity>0?`${(factor*quantity).toLocaleString()} ${purchaseForm.elements.new_base_unit.value}`:'—';
