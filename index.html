@@ -1615,6 +1615,41 @@ window.WIZO_CONFIG = {
     if(gettingStartedPanel)gettingStartedPanel.classList.toggle('hidden',done===steps.length);
     const hardware=$('hardwareSetupDone');if(hardware){hardware.checked=hardwareDone;hardware.onchange=()=>{localStorage.setItem(hardwareKey,String(hardware.checked));updateSetupProgress(productCount);};}
   }
+  // Calculate COGS using the purchase cost of the exact selling unit (piece/carton/etc.).
+  // sale_items.cost_price alone may be a base-unit snapshot; product_units.purchase_price
+  // is the cost for the selected POS unit, so a carton uses its full package cost.
+  async function calculateSaleCogs(saleRows, productRows=[]){
+    const completed=(saleRows||[]).filter(row=>(row.status||'completed')==='completed');
+    const saleIds=completed.map(row=>row.id).filter(Boolean);
+    if(!saleIds.length)return {cogs:0,baseCostByProduct:Object.fromEntries((productRows||[]).map(p=>[p.id,Number(p.cost_price||0)]))};
+    const {data:items,error:itemError}=await db.from('sale_items')
+      .select('quantity,product_id,unit_id,cost_price').in('sale_id',saleIds);
+    if(itemError)throw itemError;
+    const productIds=[...new Set((items||[]).map(x=>x.product_id).filter(Boolean))];
+    let units=[];
+    if(productIds.length){
+      const {data,error}=await db.from('product_units')
+        .select('id,product_id,conversion_factor,purchase_price').in('product_id',productIds);
+      if(error)throw error;
+      units=data||[];
+    }
+    const unitById=Object.fromEntries(units.map(u=>[u.id,u]));
+    const baseCostByProduct=Object.fromEntries((productRows||[]).map(p=>[p.id,Number(p.cost_price||0)]));
+    const cogs=(items||[]).reduce((sum,item)=>{
+      const qty=Number(item.quantity||0),unit=unitById[item.unit_id];
+      let unitCost;
+      if(unit && unit.purchase_price!==null && unit.purchase_price!==undefined){
+        unitCost=Number(unit.purchase_price);
+      }else if(unit && baseCostByProduct[item.product_id]!==undefined){
+        unitCost=baseCostByProduct[item.product_id]*Number(unit.conversion_factor||1);
+      }else{
+        unitCost=Number(item.cost_price||0);
+      }
+      return sum+qty*unitCost;
+    },0);
+    return {cogs,baseCostByProduct};
+  }
+
   async function loadDashboard(){
     if(!businessId)return;
     const role=memberRole,privileged=role==='owner';
@@ -1668,22 +1703,22 @@ window.WIZO_CONFIG = {
 
         let cogs=0;
         if(salesRows.length){
-          const {data:items,error}=await db.from('sale_items').select('quantity,cost_price').in('sale_id',salesRows.map(row=>row.id));
-          if(error){
-            console.error('Dashboard cost calculation:',error);
-            $('metricPurchases').textContent=money(purchaseTotal);
-            $('metricExpenses').textContent=money(expenses);
-            $('metricProfit').textContent='—';
-            showModal('Profit could not be calculated','Sale item cost details could not be loaded: '+error.message);
-          }else{
-            cogs=(items||[]).reduce((sum,item)=>sum+Number(item.quantity||0)*Number(item.cost_price||0),0);
-            const costByProduct=Object.fromEntries(products.map(p=>[p.id,Number(p.cost_price||0)]));
+          try{
+            const costResult=await calculateSaleCogs(salesRows,products);
+            cogs=costResult.cogs;
+            const costByProduct=costResult.baseCostByProduct;
             const returnedCost=returns.reduce((sum,row)=>sum+Number(row.quantity||0)*(costByProduct[row.product_id]||0),0);
             const netCogs=Math.max(0,cogs-returnedCost);
             const netProfit=revenue-refunds-netCogs-expenses;
             $('metricPurchases').textContent=money(purchaseTotal);
             $('metricExpenses').textContent=money(expenses);
             $('metricProfit').textContent=money(netProfit);
+          }catch(error){
+            console.error('Dashboard cost calculation:',error);
+            $('metricPurchases').textContent=money(purchaseTotal);
+            $('metricExpenses').textContent=money(expenses);
+            $('metricProfit').textContent='—';
+            showModal('Profit could not be calculated','Sale item cost details could not be loaded: '+error.message);
           }
         }else{
           $('metricPurchases').textContent=money(purchaseTotal);
@@ -2511,8 +2546,9 @@ window.WIZO_CONFIG = {
         }
         else if(type==='profit'){
           const [sales,purchases,expenses,returns,products]=await Promise.all([fetchTable('sales','*'),fetchTable('purchases','*'),fetchTable('expenses','*','expense_date'),fetchTable('sales_returns','*'),db.from('products').select('id,stock_quantity,cost_price').eq('business_id',businessId)]);if(products.error)throw products.error;
-          const ids=sales.map(x=>x.id);let items=[];if(ids.length){const z=await db.from('sale_items').select('quantity,cost_price').in('sale_id',ids);if(z.error)throw z.error;items=z.data||[];}
-          const completedSales=sales.filter(x=>(x.status||'completed')==='completed'),grossSalesIncludingVat=completedSales.reduce((a,x)=>a+Number(x.total||0),0),vatCollected=completedSales.reduce((a,x)=>a+Number(x.vat_amount||0),0),revenue=Math.max(0,grossSalesIncludingVat-vatCollected),cogs=items.reduce((a,x)=>a+Number(x.quantity||0)*Number(x.cost_price||0),0),expenseTotal=expenses.reduce((a,x)=>a+Number(x.amount||0),0),refund=returns.reduce((a,x)=>a+Number(x.refund_amount||0),0),gross=revenue-refund-cogs,net=gross-expenseTotal,purchaseTotal=purchases.reduce((a,x)=>a+Number(x.total||0),0);
+          const completedSales=sales.filter(x=>(x.status||'completed')==='completed');
+          const costResult=await calculateSaleCogs(completedSales,products.data||[]);
+          const grossSalesIncludingVat=completedSales.reduce((a,x)=>a+Number(x.total||0),0),vatCollected=completedSales.reduce((a,x)=>a+Number(x.vat_amount||0),0),revenue=Math.max(0,grossSalesIncludingVat-vatCollected),cogs=costResult.cogs,expenseTotal=expenses.reduce((a,x)=>a+Number(x.amount||0),0),refund=returns.reduce((a,x)=>a+Number(x.refund_amount||0),0),returnedCost=returns.reduce((a,x)=>a+Number(x.quantity||0)*(costResult.baseCostByProduct[x.product_id]||0),0),netCogs=Math.max(0,cogs-returnedCost),gross=revenue-refund-netCogs,net=gross-expenseTotal,purchaseTotal=purchases.reduce((a,x)=>a+Number(x.total||0),0);
           summary=[['Sales (excluding VAT)',money(revenue)],['VAT collected (not business revenue)',money(vatCollected)],['Purchases (shown separately)',money(purchaseTotal)],['Cost of goods sold',money(cogs)],['Refunds',money(refund)],['Gross profit',money(gross)],['Expenses',money(expenseTotal)],['Net profit',money(net)]];rows=summary.map(([metric,value])=>({metric,value}));
         }
         exportRows=[['WIZO POS — '+title],['Business',receiptProfile.business_name||businessName],['Owner',receiptProfile.owner_name||''],['Phone',receiptProfile.phone||''],['Email',receiptProfile.email||''],['Address',receiptProfile.address||''],['VAT number',receiptProfile.vat_number||''],['Period',from+' to '+to],[],['Summary','Value'],...summary,...(rows.length?[[],Object.keys(rows[0]),...rows.map(r=>Object.values(r))]:[])];
