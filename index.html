@@ -2655,21 +2655,34 @@ window.WIZO_CONFIG = {
           const grossSalesIncludingVat=completedSales.reduce((a,x)=>a+Number(x.total||0),0),vatCollected=completedSales.reduce((a,x)=>a+Number(x.vat_amount||0),0),revenue=Math.max(0,grossSalesIncludingVat-vatCollected),cogs=costResult.cogs,expenseTotal=expenses.reduce((a,x)=>a+Number(x.amount||0),0),refund=returns.reduce((a,x)=>a+Number(x.refund_amount||0),0),returnedCost=returns.reduce((a,x)=>a+Number(x.quantity||0)*(costResult.baseCostByProduct[x.product_id]||0),0),netCogs=Math.max(0,cogs-returnedCost),gross=revenue-refund-netCogs,net=gross-expenseTotal,purchaseTotal=purchases.reduce((a,x)=>a+Number(x.total||0),0);
           summary=[['Sales (excluding VAT)',money(revenue)],['VAT collected (not business revenue)',money(vatCollected)],['Purchases (shown separately)',money(purchaseTotal)],['Cost of goods sold',money(cogs)],['Refunds',money(refund)],['Gross profit',money(gross)],['Expenses',money(expenseTotal)],['Net profit',money(net)]];rows=summary.map(([metric,value])=>({metric,value}));
         }
-        // Resolve sale cashier UUIDs to the staff names stored in this business's
-        // employees table (auth.users metadata may legitimately be empty).
+        // Replace internal cashier UUIDs with human-readable staff/owner names
+        // in Sales Report and Cashier Report, including Excel export rows.
         if(['sales','cashier'].includes(type) && rows.some(x=>x.cashier_id)){
-          const {data:staff,error:staffError}=await db.from('employees')
-            .select('auth_user_id,full_name,email')
-            .eq('business_id',businessId)
-            .eq('role','cashier');
+          const {data:staffRows,error:staffError}=await db.from('employees')
+            .select('auth_user_id,full_name,role')
+            .eq('business_id',businessId);
           if(staffError)throw staffError;
-          const cashierByAuthId=Object.fromEntries((staff||[]).filter(x=>x.auth_user_id)
+          const staffByAuthId=Object.fromEntries((staffRows||[])
+            .filter(x=>x.auth_user_id)
             .map(x=>[x.auth_user_id,x]));
-          rows=rows.map(x=>{
-            const staffMember=cashierByAuthId[x.cashier_id];
-            const cashierName=staffMember?.full_name||staffMember?.email||'Unknown cashier';
-            const {cashier_id,...saleWithoutCashierId}=x;
-            return {...saleWithoutCashierId,cashier_name:cashierName};
+          const ownerDisplayName=receiptProfile?.owner_name
+            ||user?.user_metadata?.full_name
+            ||user?.email
+            ||'Owner';
+          rows=rows.map(sale=>{
+            const actorId=sale.cashier_id;
+            const staff=actorId?staffByAuthId[actorId]:null;
+            let actorName='Unknown';
+            if(actorId && user?.id===actorId && memberRole==='owner'){
+              actorName=`Owner — ${ownerDisplayName}`;
+            }else if(staff?.full_name){
+              const roleLabel=staff.role==='manager'?'Manager':staff.role==='owner'?'Owner':'Cashier';
+              actorName=`${roleLabel} — ${staff.full_name}`;
+            }else if(actorId && user?.id===actorId){
+              actorName=memberRole==='owner'?`Owner — ${ownerDisplayName}`:(user?.user_metadata?.full_name||user?.email||'User');
+            }
+            const {cashier_id,...saleWithoutCashierId}=sale;
+            return {...saleWithoutCashierId,cashier_name:actorName};
           });
         }
         exportRows=[['WIZO POS — '+title],['Business',receiptProfile.business_name||businessName],['Owner',receiptProfile.owner_name||''],['Phone',receiptProfile.phone||''],['Email',receiptProfile.email||''],['Address',receiptProfile.address||''],['VAT number',receiptProfile.vat_number||''],['Period',from+' to '+to],[],['Summary','Value'],...summary,...(rows.length?[[],Object.keys(rows[0]),...rows.map(r=>Object.values(r))]:[])];
