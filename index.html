@@ -78,7 +78,7 @@
 .dashboard-metrics{gap:14px}.dashboard-metrics .metric-card{position:relative;display:flex;align-items:center;gap:13px;min-height:116px;padding:18px;border-radius:15px;box-shadow:0 7px 22px #173a4a0b;transition:transform .18s ease,box-shadow .18s ease}
 .dashboard-metrics .metric-card:hover{transform:translateY(-2px);box-shadow:0 10px 25px #173a4a16}
 .dashboard-metrics .metric-icon{width:42px;height:42px;flex:none;border-radius:12px;display:grid;place-items:center;background:#e9f5f3;color:#087f78;font-size:21px}
-.dashboard-metrics .metric-purchase .metric-icon{background:#fff3df;color:#b87916}.dashboard-metrics .metric-expense .metric-icon{background:#fff0ee;color:#bd5147}.dashboard-metrics .metric-profit .metric-icon{background:#e9f7ed;color:#21834b}
+.dashboard-metrics .metric-purchase .metric-icon{background:#fff3df;color:#b87916}.dashboard-metrics .metric-vat .metric-icon{background:#f2edff;color:#6845b8}.dashboard-metrics .metric-collected .metric-icon{background:#e9f7ed;color:#21834b}.dashboard-metrics .metric-expense .metric-icon{background:#fff0ee;color:#bd5147}.dashboard-metrics .metric-profit .metric-icon{background:#e9f7ed;color:#21834b}
 .dashboard-metrics .metric-value{font-size:25px;margin:8px 0 4px;overflow-wrap:anywhere}.dashboard-metrics .metric-label{font-size:9px;letter-spacing:1.05px}
 .dashboard-lower{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,.85fr);gap:16px;margin-top:18px}
 .dashboard-chart-panel{min-height:290px}.dashboard-chart{height:205px;display:flex;align-items:flex-end;gap:clamp(7px,2vw,18px);padding:18px 8px 2px}
@@ -844,7 +844,9 @@
         <section id="dashboardPage" class="page">
           <div class="welcome-row dashboard-welcome"><div><div class="eyebrow">STORE OVERVIEW</div><h2 id="welcomeTitle">Welcome to WIZO POS</h2><p class="muted" id="dashboardPeriodLabel">Business summary for today</p></div><div class="dashboard-date-tools"><label>From date 📅<input type="date" id="dashboardFromDate"></label><label>To date 📅<input type="date" id="dashboardToDate"></label><button id="dashboardApplyDate" class="btn btn-light">Apply</button><button id="dashboardPrintBtn" class="btn dashboard-print">🖨 Print</button><button id="refreshBtn" class="btn btn-light">↻ Refresh</button></div></div>
           <div class="metric-grid dashboard-metrics">
-            <article class="metric-card metric-sales"><div class="metric-icon">▤</div><div><div class="metric-label">TODAY'S SALES</div><div class="metric-value" id="metricSales">—</div><div class="metric-foot">Completed sales today</div></div></article>
+            <article class="metric-card metric-sales"><div class="metric-icon">▤</div><div><div class="metric-label">TODAY'S SALES (EXCL. VAT)</div><div class="metric-value" id="metricSales">—</div><div class="metric-foot">Sales revenue excluding VAT</div></div></article>
+            <article class="metric-card metric-vat"><div class="metric-icon">%</div><div><div class="metric-label">VAT COLLECTED</div><div class="metric-value" id="metricVat">—</div><div class="metric-foot">VAT collected from completed sales</div></div></article>
+            <article class="metric-card metric-collected"><div class="metric-icon">✓</div><div><div class="metric-label">TOTAL COLLECTED</div><div class="metric-value" id="metricCollected">—</div><div class="metric-foot">Sales including VAT</div></div></article>
             <article class="metric-card metric-purchase"><div class="metric-icon">🛒</div><div><div class="metric-label">PURCHASES TODAY</div><div class="metric-value" id="metricPurchases">—</div><div class="metric-foot">Stock purchases recorded today</div></div></article>
             <article class="metric-card metric-expense"><div class="metric-icon">↘</div><div><div class="metric-label">EXPENSES</div><div class="metric-value" id="metricExpenses">—</div><div class="metric-foot">Recorded expenses today</div></div></article>
             <article class="metric-card metric-profit"><div class="metric-icon">▥</div><div><div class="metric-label">NET PROFIT</div><div class="metric-value" id="metricProfit">—</div><div class="metric-foot">Based on recorded transactions</div></div></article>
@@ -1729,7 +1731,9 @@ window.WIZO_CONFIG = {
     const rangeDays=Math.max(1,Math.round((toDate-fromDate)/86400000)+1);
     const periodText=from===to?`Business summary for ${from}`:`Business summary from ${from} to ${to}`;
     if($('dashboardPeriodLabel'))$('dashboardPeriodLabel').textContent=periodText;
-    document.querySelectorAll('.metric-sales .metric-label').forEach(x=>x.textContent=from===to?'SALES':'TOTAL SALES');
+    document.querySelectorAll('.metric-sales .metric-label').forEach(x=>x.textContent=from===to?'SALES (EXCL. VAT)':'TOTAL SALES (EXCL. VAT)');
+    document.querySelectorAll('.metric-vat .metric-label').forEach(x=>x.textContent=from===to?'VAT COLLECTED':'TOTAL VAT COLLECTED');
+    document.querySelectorAll('.metric-collected .metric-label').forEach(x=>x.textContent=from===to?'TOTAL COLLECTED':'TOTAL COLLECTED IN PERIOD');
     document.querySelectorAll('.metric-purchase .metric-label').forEach(x=>x.textContent=from===to?'PURCHASES':'TOTAL PURCHASES');
     document.querySelectorAll('.metric-expense .metric-label').forEach(x=>x.textContent=from===to?'EXPENSES':'TOTAL EXPENSES');
     document.querySelectorAll('.metric-sales .metric-foot').forEach(x=>x.textContent=from===to?'Completed sales for selected day':'Completed sales in selected period');
@@ -1746,8 +1750,12 @@ window.WIZO_CONFIG = {
     const errors=[salesResult,productsResult,chartResult].filter(x=>x.error);
     if(errors.length){console.error('Dashboard could not load:',errors.map(x=>x.error));showModal('Dashboard data could not load',errors.map(x=>x.error.message).join('\n'));return;}
     const salesRows=salesResult.data||[],products=productsResult.data||[];
-    const revenue=salesRows.reduce((sum,row)=>sum+Math.max(0,Number(row.total||0)-Number(row.vat_amount||0)),0);
+    const totalCollected=salesRows.reduce((sum,row)=>sum+Number(row.total||0),0);
+    const vatCollected=salesRows.reduce((sum,row)=>sum+Number(row.vat_amount||0),0);
+    const revenue=Math.max(0,totalCollected-vatCollected);
     $('metricSales').textContent=money(revenue);
+    $('metricVat').textContent=money(vatCollected);
+    $('metricCollected').textContent=money(totalCollected);
     $('metricProducts').textContent=products.length;
     $('metricInvoices').textContent=salesRows.length;
     $('metricStockQty').textContent=products.reduce((sum,p)=>sum+Number(p.stock_quantity||0),0).toLocaleString();
