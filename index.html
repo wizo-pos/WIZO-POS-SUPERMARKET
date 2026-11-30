@@ -2742,7 +2742,16 @@ window.WIZO_CONFIG = {
             return {...saleWithoutCashierId,cashier_name:actorName};
           });
         }
-        exportRows=[['WIZO POS — '+title],['Business',receiptProfile.business_name||businessName],['Owner',receiptProfile.owner_name||''],['Phone',receiptProfile.phone||''],['Email',receiptProfile.email||''],['Address',receiptProfile.address||''],['VAT number',receiptProfile.vat_number||''],['Period',from+' to '+to],[],['Summary','Value'],...summary,...(rows.length?[[],Object.keys(rows[0]),...rows.map(r=>Object.values(r))]:[])];
+        // Excel details must never expose internal database identifiers.
+        // Keep every business/report field; hide only id and business_id in the exported sheet.
+        const excelDetailRows=rows.map(row=>{
+          const clean={...row};
+          delete clean.id;
+          delete clean.business_id;
+          return clean;
+        });
+        const excelColumns=excelDetailRows.length?Object.keys(excelDetailRows[0]):[];
+        exportRows=[['WIZO POS — '+title],['Business',receiptProfile.business_name||businessName],['Owner',receiptProfile.owner_name||''],['Phone',receiptProfile.phone||''],['Email',receiptProfile.email||''],['Address',receiptProfile.address||''],['VAT number',receiptProfile.vat_number||''],['Period',from+' to '+to],[],['Summary','Value'],...summary,...(excelDetailRows.length?[[],excelColumns,...excelDetailRows.map(row=>excelColumns.map(key=>row[key]))]:[])];
         out.innerHTML=`<div class="report-paper" id="reportPaper">${reportHeader(title,from,to)}<div class="report-summary-grid">${summary.map(x=>metric(x[0],x[1])).join('')}</div><div class="report-section-title"><h3>${escHtml(title)} — Details</h3><span>${rows.length} records</span></div>${renderTable(rows)}<div class="report-signatures"><div>Prepared by: __________________</div><div>Checked by: __________________</div><div>Owner signature: ______________</div></div><div class="report-paper-footer">${escHtml(receiptProfile.footer||'Thank you')} · ${escHtml(receiptProfile.business_name||businessName)}</div></div>`;
         window.__wizoReportRows=exportRows;
       }catch(err){out.innerHTML=`<div class="panel error-panel">${escHtml(err.message||err)}<p class="muted">This report needs the relevant table and date fields to be available in Supabase. No figures have been fabricated.</p></div>`;exportRows=[];}
