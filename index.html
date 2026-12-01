@@ -1362,8 +1362,8 @@ window.WIZO_CONFIG = {
     owner:['dashboard','products','categories','barcode','stock-adjustment','stock-transfer','expiry','low-stock','inventory-audit','pos','sales-history','sales','purchases','returns','customers','suppliers','expenses','cash-register','budget','tax','reports','cashiers','managers','employees','settings','super-admin'],
     // Manager receives every normal business menu; only Settings and Super Admin are excluded.
     manager:['dashboard','products','categories','barcode','stock-adjustment','stock-transfer','expiry','low-stock','inventory-audit','pos','sales-history','sales','purchases','returns','customers','suppliers','expenses','cash-register','budget','tax','reports','cashiers','managers','employees'],
-    // Cashier sees only the selling screen, sales history, and reports.
-    cashier:['pos','sales-history','reports']
+    // Cashier sees only POS and their own Sales History.
+    cashier:['pos','sales-history']
   };
   function canOpenPage(page){return (ROLE_PAGES[memberRole]||[]).includes(page)||(page==='super-admin'&&isSuperAdmin);}
   function requirePageAccess(page){
@@ -2408,7 +2408,21 @@ window.WIZO_CONFIG = {
 
 
   async function renderSalesHistory(){
-    const {data,error}=await db.from('sales').select('id,invoice_number,total,currency,status,created_at').eq('business_id',businessId).order('created_at',{ascending:false}).limit(250);
+    let salesQuery=db.from('sales').select('id,invoice_number,total,currency,status,created_at').eq('business_id',businessId);
+    // Enforce cashier-specific Sales History at query time: each cashier can load only
+    // invoices assigned to their authenticated user ID. Owner and Manager retain full history.
+    if(memberRole==='cashier'){
+      if(!user?.id){
+        showModal('Access denied','Your cashier account could not be verified. Please sign in again.');
+        return;
+      }
+      salesQuery=salesQuery.eq('cashier_id',user.id);
+    }
+    const {data,error}=await salesQuery.order('created_at',{ascending:false}).limit(250);
+    if(error){
+      $('moduleMount').innerHTML=`<div class="empty-state error-text">Sales history could not load: ${esc(error.message)}</div>`;
+      return;
+    }
     const rows=data||[],canVoid=['owner','manager'].includes(memberRole);
     const localISO=(date)=>{const d=new Date(date);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
     const now=new Date(),todayISO=localISO(now),initialDate=rows.length?localISO(rows[0].created_at):todayISO;
