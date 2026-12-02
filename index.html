@@ -1738,39 +1738,47 @@ window.WIZO_CONFIG = {
     if(gettingStartedPanel)gettingStartedPanel.classList.toggle('hidden',done===steps.length);
     const hardware=$('hardwareSetupDone');if(hardware){hardware.checked=hardwareDone;hardware.onchange=()=>{localStorage.setItem(hardwareKey,String(hardware.checked));updateSetupProgress(productCount);};}
   }
-  // Calculate COGS using the purchase cost of the exact selling unit (piece/carton/etc.).
-  // sale_items.cost_price alone may be a base-unit snapshot; product_units.purchase_price
-  // is the cost for the selected POS unit, so a carton uses its full package cost.
+  // COGS must use the cost snapshot saved on each sale item at checkout.
+  // Never prefer today's product_units.purchase_price: owners may change it later.
+  // sale_items.cost_price is stored in the exact selling unit (e.g. carton cost),
+  // while base_quantity lets returns estimate the historical base-unit cost.
   async function calculateSaleCogs(saleRows, productRows=[]){
     const completed=(saleRows||[]).filter(row=>(row.status||'completed')==='completed');
     const saleIds=completed.map(row=>row.id).filter(Boolean);
-    if(!saleIds.length)return {cogs:0,baseCostByProduct:Object.fromEntries((productRows||[]).map(p=>[p.id,Number(p.cost_price||0)]))};
+    const fallbackBaseCosts=Object.fromEntries((productRows||[]).map(p=>[p.id,Number(p.cost_price||0)]));
+    if(!saleIds.length)return {cogs:0,baseCostByProduct:fallbackBaseCosts,legacyCostFallbackItems:0};
     const {data:items,error:itemError}=await db.from('sale_items')
-      .select('quantity,product_id,unit_id,cost_price').in('sale_id',saleIds);
+      .select('quantity,product_id,unit_id,cost_price,base_quantity').in('sale_id',saleIds);
     if(itemError)throw itemError;
     const productIds=[...new Set((items||[]).map(x=>x.product_id).filter(Boolean))];
     let units=[];
     if(productIds.length){
       const {data,error}=await db.from('product_units')
-        .select('id,product_id,conversion_factor,purchase_price').in('product_id',productIds);
+        .select('id,product_id,conversion_factor').in('product_id',productIds);
       if(error)throw error;
       units=data||[];
     }
     const unitById=Object.fromEntries(units.map(u=>[u.id,u]));
-    const baseCostByProduct=Object.fromEntries((productRows||[]).map(p=>[p.id,Number(p.cost_price||0)]));
-    const cogs=(items||[]).reduce((sum,item)=>{
+    const costTotals={},baseQtyTotals={};
+    let cogs=0,legacyCostFallbackItems=0;
+    for(const item of (items||[])){
       const qty=Number(item.quantity||0),unit=unitById[item.unit_id];
-      let unitCost;
-      if(unit && unit.purchase_price!==null && unit.purchase_price!==undefined){
-        unitCost=Number(unit.purchase_price);
-      }else if(unit && baseCostByProduct[item.product_id]!==undefined){
-        unitCost=baseCostByProduct[item.product_id]*Number(unit.conversion_factor||1);
-      }else{
-        unitCost=Number(item.cost_price||0);
-      }
-      return sum+qty*unitCost;
-    },0);
-    return {cogs,baseCostByProduct};
+      const factor=Number(unit?.conversion_factor||1);
+      const hasSnapshot=item.cost_price!==null&&item.cost_price!==undefined&&Number.isFinite(Number(item.cost_price));
+      // Legacy rows without a snapshot can only be estimated from current product cost.
+      const unitCost=hasSnapshot?Number(item.cost_price):Number(fallbackBaseCosts[item.product_id]||0)*factor;
+      if(!hasSnapshot)legacyCostFallbackItems++;
+      const lineCost=qty*unitCost;
+      const baseQty=Number(item.base_quantity??(qty*factor));
+      cogs+=lineCost;
+      costTotals[item.product_id]=(costTotals[item.product_id]||0)+lineCost;
+      baseQtyTotals[item.product_id]=(baseQtyTotals[item.product_id]||0)+baseQty;
+    }
+    const baseCostByProduct={...fallbackBaseCosts};
+    for(const productId of Object.keys(costTotals)){
+      if(baseQtyTotals[productId]>0)baseCostByProduct[productId]=costTotals[productId]/baseQtyTotals[productId];
+    }
+    return {cogs,baseCostByProduct,legacyCostFallbackItems};
   }
 
   let dashboardSelectedFrom='';
@@ -1835,7 +1843,7 @@ window.WIZO_CONFIG = {
       if(financialErrors.length){console.error('Dashboard financial query:',financialErrors.map(x=>x.error));$('metricPurchases').textContent='—';$('metricExpenses').textContent='—';$('metricProfit').textContent='—';showModal('Financial totals unavailable',financialErrors.map(x=>x.error.message).join('\n'));}
       else{
         const purchases=purchaseResult.data||[],expenseRows=expenseResult.data||[],returns=returnResult.data||[];
-        const purchaseTotal=purchases.reduce((sum,row)=>sum+Number(row.total||0),0);
+        const purchaseTotal=purchases.filter(row=>(row.status||'completed')==='completed').reduce((sum,row)=>sum+Number(row.total||0),0);
         const expenses=expenseRows.reduce((sum,row)=>sum+Number(row.amount||0),0);
         const refunds=returns.reduce((sum,row)=>sum+Number(row.refund_amount||0),0);
         let cogs=0;
@@ -2746,7 +2754,7 @@ window.WIZO_CONFIG = {
       async function fetchTable(table,cols='*',dateCol='created_at'){let q=db.from(table).select(cols).eq('business_id',businessId);q=range(q,dateCol);const r=await q.order(dateCol,{ascending:false}).limit(1000);if(r.error)throw r.error;return r.data||[];}
       try{
         if(type==='sales'){rows=await fetchTable('sales','*');const completed=rows.filter(x=>(x.status||'completed')==='completed'),cancelled=rows.filter(x=>String(x.status||'').toLowerCase()==='cancelled');const total=completed.reduce((a,x)=>a+Number(x.total||0),0);summary=[['Total sales',money(total)],['Completed invoices',completed.length],['Voided invoices',cancelled.length]];}
-        else if(type==='purchases'){rows=await fetchTable('purchases','*');summary=[['Purchase subtotal',money(rows.reduce((a,x)=>a+Number(x.total||0),0))],['Input VAT',money(rows.reduce((a,x)=>a+Number(x.vat_amount||0),0))],['Total including VAT',money(rows.reduce((a,x)=>a+Number(x.total_including_vat??(Number(x.total||0)+Number(x.vat_amount||0)),0),0))],['Purchase records',rows.length]];}
+        else if(type==='purchases'){rows=await fetchTable('purchases','*');const completedPurchases=rows.filter(x=>(x.status||'completed')==='completed');summary=[['Purchase subtotal',money(completedPurchases.reduce((a,x)=>a+Number(x.total||0),0))],['Input VAT',money(completedPurchases.reduce((a,x)=>a+Number(x.vat_amount||0),0))],['Total including VAT',money(completedPurchases.reduce((a,x)=>a+Number(x.total_including_vat??(Number(x.total||0)+Number(x.vat_amount||0)),0),0))],['Completed purchase records',completedPurchases.length],['Cancelled purchase records',rows.length-completedPurchases.length]];}
         else if(type==='expenses'){rows=await fetchTable('expenses','*','expense_date');summary=[['Total expenses',money(rows.reduce((a,x)=>a+Number(x.amount||0),0))],['Expense records',rows.length]];}
         else if(type==='stock'){rows=await db.from('products').select('name,barcode,unit,stock_quantity,cost_price,selling_price,low_stock_threshold').eq('business_id',businessId).order('name').then(r=>{if(r.error)throw r.error;return r.data||[]});summary=[['Products',rows.length],['Stock units',rows.reduce((a,x)=>a+Number(x.stock_quantity||0),0)],['Stock value at cost',money(rows.reduce((a,x)=>a+Number(x.stock_quantity||0)*Number(x.cost_price||0),0))]];}
         else if(type==='cash'){rows=await fetchTable('cash_register_sessions','*','opened_at');const tracked=rows.filter(x=>x.expected_cash!==null&&x.expected_cash!==undefined),variance=rows.filter(x=>x.status==='closed'&&x.closing_cash!==null&&x.expected_cash!==null).reduce((a,x)=>a+Number(x.closing_cash||0)-Number(x.expected_cash||0),0);summary=[['Register sessions',rows.length],['Opening cash',money(rows.reduce((a,x)=>a+Number(x.opening_cash||0),0))],['Expected cash (tracked sessions)',money(tracked.reduce((a,x)=>a+Number(x.expected_cash||0),0))],['Closing cash counted',money(rows.reduce((a,x)=>a+Number(x.closing_cash||0),0))],['Cash variance',money(variance)]];}
@@ -2774,8 +2782,8 @@ window.WIZO_CONFIG = {
           const [sales,purchases,expenses,returns,products]=await Promise.all([fetchTable('sales','*'),fetchTable('purchases','*'),fetchTable('expenses','*','expense_date'),fetchTable('sales_returns','*'),db.from('products').select('id,stock_quantity,cost_price').eq('business_id',businessId)]);if(products.error)throw products.error;
           const completedSales=sales.filter(x=>(x.status||'completed')==='completed');
           const costResult=await calculateSaleCogs(completedSales,products.data||[]);
-          const grossSalesIncludingVat=completedSales.reduce((a,x)=>a+Number(x.total||0),0),vatCollected=completedSales.reduce((a,x)=>a+Number(x.vat_amount||0),0),revenue=Math.max(0,grossSalesIncludingVat-vatCollected),cogs=costResult.cogs,expenseTotal=expenses.reduce((a,x)=>a+Number(x.amount||0),0),refund=returns.reduce((a,x)=>a+Number(x.refund_amount||0),0),returnedCost=returns.reduce((a,x)=>a+Number(x.quantity||0)*(costResult.baseCostByProduct[x.product_id]||0),0),netCogs=Math.max(0,cogs-returnedCost),gross=revenue-refund-netCogs,net=gross-expenseTotal,purchaseTotal=purchases.reduce((a,x)=>a+Number(x.total||0),0);
-          summary=[['Sales (excluding VAT)',money(revenue)],['VAT collected (not business revenue)',money(vatCollected)],['Purchases (shown separately)',money(purchaseTotal)],['Cost of goods sold',money(cogs)],['Refunds',money(refund)],['Gross profit',money(gross)],['Expenses',money(expenseTotal)],['Net profit',money(net)]];rows=summary.map(([metric,value])=>({metric,value}));
+          const grossSalesIncludingVat=completedSales.reduce((a,x)=>a+Number(x.total||0),0),vatCollected=completedSales.reduce((a,x)=>a+Number(x.vat_amount||0),0),revenue=Math.max(0,grossSalesIncludingVat-vatCollected),cogs=costResult.cogs,expenseTotal=expenses.reduce((a,x)=>a+Number(x.amount||0),0),refund=returns.reduce((a,x)=>a+Number(x.refund_amount||0),0),returnedCost=returns.reduce((a,x)=>a+Number(x.quantity||0)*(costResult.baseCostByProduct[x.product_id]||0),0),netCogs=Math.max(0,cogs-returnedCost),gross=revenue-refund-netCogs,net=gross-expenseTotal,purchaseTotal=purchases.filter(x=>(x.status||'completed')==='completed').reduce((a,x)=>a+Number(x.total||0),0);
+          summary=[['Sales (excluding VAT)',money(revenue)],['VAT collected (not business revenue)',money(vatCollected)],['Purchases (shown separately)',money(purchaseTotal)],['Cost of goods sold',money(cogs)],['Refunds',money(refund)],['Gross profit',money(gross)],['Expenses',money(expenseTotal)],['Net profit',money(net)]];if(costResult.legacyCostFallbackItems)summary.push(['COGS data warning',`${costResult.legacyCostFallbackItems} sale item(s) had no saved cost snapshot; current product cost was used as an estimate.`]);rows=summary.map(([metric,value])=>({metric,value}));
         }
         // Replace internal cashier UUIDs with human-readable staff/owner names
         // in Sales Report and Cashier Report, including Excel export rows.
@@ -2877,20 +2885,20 @@ window.WIZO_CONFIG = {
   const BACKUP_TABLES=[
     'product_categories','suppliers','customers','employees','products','product_units','product_barcodes',
     'purchases','purchase_items','sales','sale_items','sales_returns','expenses','stock_adjustments',
-    'stock_transfers','product_batches','budgets','cash_register_sessions','business_tax_settings'
+    'stock_transfers','product_batches','budgets','cash_register_sessions','business_tax_settings','inventory_audits','inventory_audit_items'
   ];
   async function getBusinessBackup(){
     const backup={app:'WIZO POS',format_version:1,business_id:businessId,business_name:businessName,currency,created_at:new Date().toISOString(),tables:{}};
     const warnings=[];
     for(const table of BACKUP_TABLES){
       let q=db.from(table).select('*');
-      if(['purchase_items','sale_items'].includes(table)){
-        const parent=table==='purchase_items'?'purchases':'sales';
+      if(['purchase_items','sale_items','inventory_audit_items'].includes(table)){
+        const parent=table==='purchase_items'?'purchases':table==='sale_items'?'sales':'inventory_audits';
         const {data:parents,error:parentError}=await db.from(parent).select('id').eq('business_id',businessId);
         if(parentError){warnings.push(parent+': '+parentError.message);continue;}
         const ids=(parents||[]).map(x=>x.id);
         if(!ids.length){backup.tables[table]=[];continue;}
-        q=q.in(table==='purchase_items'?'purchase_id':'sale_id',ids);
+        q=q.in(table==='purchase_items'?'purchase_id':table==='sale_items'?'sale_id':'audit_id',ids);
       }else q=q.eq('business_id',businessId);
       const {data,error}=await q;
       if(error){warnings.push(table+': '+error.message);continue;}
@@ -2920,7 +2928,7 @@ window.WIZO_CONFIG = {
     if(backup?.app!=='WIZO POS'||backup?.format_version!==1||backup?.business_id!==businessId||!backup?.tables||typeof backup.tables!=='object')
       return showModal('Backup not compatible','Choose a WIZO POS backup created for this same business. Data from another business cannot be restored here.');
     if(!askConfirm('Restore this backup into the current business? Existing records with matching IDs will be updated; other records will be added.'))return;
-    const order=['product_categories','suppliers','customers','employees','products','product_units','product_barcodes','purchases','sales','purchase_items','sale_items','sales_returns','expenses','stock_adjustments','stock_transfers','product_batches','budgets','cash_register_sessions','business_tax_settings'];
+    const order=['product_categories','suppliers','customers','employees','products','product_units','product_barcodes','purchases','sales','purchase_items','sale_items','sales_returns','expenses','stock_adjustments','stock_transfers','product_batches','budgets','cash_register_sessions','business_tax_settings','inventory_audits','inventory_audit_items'];
     const issues=[];let restored=0;
     for(const table of order){
       const rows=backup.tables[table];
